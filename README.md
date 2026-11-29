@@ -12,7 +12,7 @@ All the creatures, names and art in this game are original.
 - **Catch:** you get one Star Capsule for each wild Glint. Stop the star wheel first: a purple star always catches the Glint; after that black gives the biggest catch bonus, then blue, then red. Red is the most common (40%), then black (30%), blue (20%) and purple (10%). Gold Capsules catch better, and **Skip catching** lets the rest go.
 - **Try again:** after losing a battle, replay the same squad.
 - **Free Box:** opens once after every battle for a free 2★–3★ card, with a rare 5★.
-- **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then the next boss in the rotation takes its place.
+- **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then a new boss is picked at random, with every boss equally likely.
 
 Space or Enter works as the big button.
 

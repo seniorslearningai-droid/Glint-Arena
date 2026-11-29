@@ -312,7 +312,9 @@ const byId=Object.fromEntries(DEX.map(c=>[c.id,c]));
 const TYPE_ORDER=['blaze','tide','leaf','volt','stone','frost','gale'];
 const DEX_SORTED=[...DEX].sort((a,b)=>(TYPE_ORDER.indexOf(a.type)-TYPE_ORDER.indexOf(b.type))||a.stars-b.stars);
 const BOSSES=DEX.filter(c=>c.boss);
-// Boss rotation: win BOSS_UNLOCK battles to unlock the current boss.
+// Every boss has an equal chance of being the next one.
+const randBoss=()=>Math.floor(Math.random()*BOSSES.length);
+// Bosses: win BOSS_UNLOCK battles to unlock the current boss.
 // An escaped boss adds no extra wins: every boss unlocks after BOSS_UNLOCK wins.
 const BOSS_UNLOCK=5, BOSS_PENALTY=0;
 // Base catch chance by star grade: the better the Glint, the harder the catch.
@@ -382,7 +384,7 @@ if(typeof save.gold!=='number')save.gold=1;
 if(!save.boss)save.boss={idx:0,need:BOSS_UNLOCK,prog:Math.min(save.wins||0,BOSS_UNLOCK),fails:0};
 // One-time boss switch: rotate to the next boss and lock it until new wins are earned.
 if(!save.bossSwitch1){
-  const bs=save.boss;bs.idx=(bs.idx+1)%BOSSES.length;bs.prog=0;bs.need=BOSS_UNLOCK+bs.fails*BOSS_PENALTY;
+  const bs=save.boss;bs.idx=randBoss();bs.prog=0;bs.need=BOSS_UNLOCK+bs.fails*BOSS_PENALTY;
   save.bossSwitch1=true;try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}
 }
 // Clear any extra wins added by earlier escaped bosses.
@@ -575,7 +577,7 @@ screens.battleView=(list,mode)=>{
     </div>
   </div>`;
   $('#run').onclick=()=>{
-    if(B.mode==='boss'&&!B.done){const bs=save.boss;bs.fails++;bs.idx=(bs.idx+1)%BOSSES.length;bs.prog=0;bs.need=BOSS_UNLOCK+bs.fails*BOSS_PENALTY;persist()}
+    if(B.mode==='boss'&&!B.done){const bs=save.boss;bs.fails++;bs.idx=randBoss();bs.prog=0;bs.need=BOSS_UNLOCK+bs.fails*BOSS_PENALTY;persist()}
     go('home')};
   bars();
 };
@@ -908,7 +910,7 @@ function results(text,won){
   if(B.mode==='boss'){
     const bs=save.boss;
     if(B.caught){bs.fails=0}else{bs.fails++}
-    bs.idx=(bs.idx+1)%BOSSES.length;bs.prog=0;bs.need=BOSS_UNLOCK+bs.fails*BOSS_PENALTY;
+    bs.idx=randBoss();bs.prog=0;bs.need=BOSS_UNLOCK+bs.fails*BOSS_PENALTY;
     text+=B.caught
       ?` <b>Next boss: ${curBoss().name}</b>, unlocks after ${bs.need} more wins.`
       :` <b style="color:var(--bad)">The boss escaped!</b> Next boss <b>${curBoss().name}</b> needs <b>${bs.need}</b> wins to unlock.`;
