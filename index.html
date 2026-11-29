@@ -455,11 +455,19 @@ function lookOf(c){
     belly:pick(['oval','oval','heart','patch','none']),
     pattern:c.spots?'spots':pick(['none','none','stripes','mask','bellystar','cheekmarks','band']),
     extra:pick(['none','none','whiskers','nosehorn','brows','freckles']),
-    feet:pick(c.wings?['two','none']:['two','two','four','none'])
+    feet:pick(c.wings?['two','none']:['two','two','four','none']),
+    scale:.86+R()*.26,aspect:(R()*2-1)*.14,
+    crestKind:pick(['type','type','none','horn','curl','crown']),
+    tailKind:pick(['type','type','none','puff','curly','spikes']),
+    arms:pick(['small','small','none','claws']),
+    texture:pick(['none','none','scales','fluff']),
+    iris:pick([null,null,'#2fbf71','#e0a100','#d6336c','#3b82f6','#8b5cf6']),
+    accent:pick([0,0,0,150,180,210]),
+    tilt:Math.round((R()*2-1)*6)
   };
   if(c.boss){lk.eyes='fierce';lk.mouth='grin'}
   // classic: keep the original look (plain oval body, round eyes, smile, top marking)
-  if(c.classic)Object.assign(lk,{hue:0,light:0,shape:'ellipse',eyes:'round',mouth:'smile',belly:'oval',pattern:'classic',extra:'none',feet:'two'});
+  if(c.classic)Object.assign(lk,{hue:0,light:0,shape:'ellipse',eyes:'round',mouth:'smile',belly:'oval',pattern:'classic',extra:'none',feet:'two',scale:1,aspect:0,crestKind:'type',tailKind:'type',arms:'small',texture:'none',iris:null,accent:0,tilt:0});
   return LOOKS[c.id]=lk;
 }
 function bodyPath(shape,cy,rx,ry){
@@ -475,8 +483,9 @@ function bodyPath(shape,cy,rx,ry){
 function art(c){
   const t=TYPES[c.type],lk=lookOf(c),ink='#1d1a2e';
   const m=shade(t.m,lk.hue,lk.light),d=shade(t.d,lk.hue,lk.light*.5),l=shade(t.l,lk.hue*.5,0);
-  const [rx,ry]={round:[33,31],tall:[27,37],wide:[41,27]}[c.body];
-  const cy=76,top=cy-ry,ex=60-rx*0.4,ey=cy-ry*0.28,ax=60-rx*0.55,ay=top+8,my=ey+9;
+  const [brx,bry]={round:[33,31],tall:[27,37],wide:[41,27]}[c.body];
+  const rx=Math.round(brx*lk.scale*(1+lk.aspect)),ry=Math.round(bry*lk.scale*(1-lk.aspect*.6));
+  const cy=76+bry-ry,top=cy-ry,ex=60-rx*0.4,ey=cy-ry*0.28,ax=60-rx*0.55,ay=top+8,my=ey+9;
   const S='stroke="'+d+'" stroke-width="3" stroke-linejoin="round"';
   let ear='';
   switch(c.ears){
@@ -489,7 +498,8 @@ function art(c){
     case 'tuft':ear='<circle cx="'+(ax-2)+'" cy="'+(ay-6)+'" r="7" fill="'+l+'" stroke="'+d+'" stroke-width="2.5"/><circle cx="'+(ax-9)+'" cy="'+(ay+1)+'" r="5" fill="'+l+'" stroke="'+d+'" stroke-width="2.5"/>';break;
     case 'bat':ear='<path d="M'+(ax+6)+' '+(ay+2)+'Q'+(ax-22)+' '+(ay-2)+' '+(ax-20)+' '+(ay-24)+'Q'+(ax-14)+' '+(ay-12)+' '+(ax-6)+' '+(ay-14)+'Q'+(ax-2)+' '+(ay-6)+' '+(ax+8)+' '+(ay-4)+'Z" fill="'+m+'" '+S+'/>';break;
   }
-  const arm='<ellipse cx="'+(60-rx+3)+'" cy="'+(cy+4)+'" rx="6" ry="9" transform="rotate(25 '+(60-rx+3)+' '+(cy+4)+')" fill="'+m+'" stroke="'+d+'" stroke-width="2.5"/>';
+  const armBase='<ellipse cx="'+(60-rx+3)+'" cy="'+(cy+4)+'" rx="6" ry="9" transform="rotate(25 '+(60-rx+3)+' '+(cy+4)+')" fill="'+m+'" stroke="'+d+'" stroke-width="2.5"/>';
+  const arm=lk.arms==='none'?'':lk.arms==='claws'?armBase+'<path d="M'+(60-rx-2)+' '+(cy+11)+'l-3 4M'+(60-rx+1)+' '+(cy+13)+'l-1 5M'+(60-rx+4)+' '+(cy+13)+'l1 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>':armBase;
   const wx=60-rx+6,wy=cy-4;
   const wing=c.wings?'<path d="M'+wx+' '+wy+'Q'+(wx-22)+' '+(wy-34)+' '+(wx-30)+' '+(wy-14)+'Q'+(wx-22)+' '+(wy-12)+' '+(wx-26)+' '+(wy-2)+'Q'+(wx-17)+' '+(wy-4)+' '+(wx-18)+' '+(wy+8)+'Q'+(wx-9)+' '+(wy+3)+' '+(wx-6)+' '+(wy+12)+'Q'+(wx-2)+' '+(wy+6)+' '+(wx+2)+' '+(wy+8)+'Z" fill="'+l+'" '+S+'/><path d="M'+(wx-4)+' '+(wy-4)+'Q'+(wx-14)+' '+(wy-16)+' '+(wx-22)+' '+(wy-16)+'M'+(wx-4)+' '+(wy+2)+'Q'+(wx-12)+' '+(wy-4)+' '+(wx-18)+' '+(wy-4)+'" stroke="'+d+'" stroke-width="1.5" fill="none" opacity=".6"/>':'';
 
@@ -511,6 +521,8 @@ function art(c){
     case 'cyclops':center='<ellipse cx="60" cy="'+(ey-1)+'" rx="10" ry="11" fill="#fff" stroke="'+ink+'" stroke-width="2"/><circle cx="60" cy="'+ey+'" r="6.5" fill="'+ink+'"/>'+hl(62.5,ey-2.5,2.2);break;
     default:eye='<ellipse cx="'+ex+'" cy="'+ey+'" rx="5.5" ry="7" fill="'+ink+'"/>'+hl(ex+1.8,ey-2.6,2.2)+(c.stars>=3?'<path d="M'+(ex-7)+' '+(ey-11)+'L'+(ex+6)+' '+(ey-7)+'" stroke="'+ink+'" stroke-width="3" stroke-linecap="round"/>':'');
   }
+  if(lk.iris&&(lk.eyes==='round'||lk.eyes==='big'||lk.eyes==='fierce'))eye+='<circle cx="'+ex+'" cy="'+(ey+1)+'" r="3.6" fill="'+lk.iris+'"/><circle cx="'+ex+'" cy="'+(ey+1)+'" r="1.8" fill="'+ink+'"/>'+hl(ex+1.6,ey-1.4,1.3);
+  if(lk.iris&&lk.eyes==='cyclops')center+='<circle cx="60" cy="'+ey+'" r="4.5" fill="'+lk.iris+'"/><circle cx="60" cy="'+ey+'" r="2.4" fill="'+ink+'"/>'+hl(62,ey-2,1.6);
   eye+='<ellipse cx="'+(ex-5)+'" cy="'+(ey+10)+'" rx="5" ry="3" fill="#ff7aa8" opacity=".45"/>';
 
   // Extras
@@ -529,16 +541,17 @@ function art(c){
     none:''
   }[lk.belly];
 
-  // Pattern
+  // Pattern (some species get a contrasting marking color)
+  const pc=lk.accent?shade(t.m,lk.hue+lk.accent,-12):d;
   let pat='',patSide='';
   switch(lk.pattern){
-    case 'spots':pat='<circle cx="'+(60-rx*0.62)+'" cy="'+(cy+ry*0.05)+'" r="4" fill="'+d+'" opacity=".35"/><circle cx="'+(60+rx*0.6)+'" cy="'+(cy-ry*0.1)+'" r="5" fill="'+d+'" opacity=".35"/><circle cx="'+(60+rx*0.45)+'" cy="'+(cy+ry*0.45)+'" r="3" fill="'+d+'" opacity=".35"/>';break;
-    case 'stripes':for(let i=-1;i<=1;i++)pat+='<path d="M'+(60+i*rx*.42-5)+' '+(top+5)+'q5 8 10 0" stroke="'+d+'" stroke-width="3.5" fill="none" opacity=".5" stroke-linecap="round"/>';break;
-    case 'mask':pat='<ellipse cx="60" cy="'+ey+'" rx="'+(rx*.78)+'" ry="9" fill="'+d+'" opacity=".38"/>';break;
-    case 'bellystar':pat='<polygon points="'+starPts(60,by,7,3)+'" fill="'+d+'" opacity=".5"/>';break;
-    case 'band':pat='<path d="M'+(60-rx*.92)+' '+(cy+ry*.08)+'Q60 '+(cy+ry*.3)+' '+(60+rx*.92)+' '+(cy+ry*.08)+'" stroke="'+d+'" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/>';break;
-    case 'classic':if(c.stars>=3)pat='<path d="M'+(60-rx*0.5)+' '+(top+10)+'Q60 '+(top+16)+' '+(60+rx*0.5)+' '+(top+10)+'" stroke="'+d+'" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>';break;
-    case 'cheekmarks':patSide='<path d="M'+(ex-11)+' '+(ey+6)+'l7 2.5-7 2.5Z" fill="'+d+'"/>';break;
+    case 'spots':pat='<circle cx="'+(60-rx*0.62)+'" cy="'+(cy+ry*0.05)+'" r="4" fill="'+pc+'" opacity=".35"/><circle cx="'+(60+rx*0.6)+'" cy="'+(cy-ry*0.1)+'" r="5" fill="'+pc+'" opacity=".35"/><circle cx="'+(60+rx*0.45)+'" cy="'+(cy+ry*0.45)+'" r="3" fill="'+pc+'" opacity=".35"/>';break;
+    case 'stripes':for(let i=-1;i<=1;i++)pat+='<path d="M'+(60+i*rx*.42-5)+' '+(top+5)+'q5 8 10 0" stroke="'+pc+'" stroke-width="3.5" fill="none" opacity=".5" stroke-linecap="round"/>';break;
+    case 'mask':pat='<ellipse cx="60" cy="'+ey+'" rx="'+(rx*.78)+'" ry="9" fill="'+pc+'" opacity=".38"/>';break;
+    case 'bellystar':pat='<polygon points="'+starPts(60,by,7,3)+'" fill="'+pc+'" opacity=".5"/>';break;
+    case 'band':pat='<path d="M'+(60-rx*.92)+' '+(cy+ry*.08)+'Q60 '+(cy+ry*.3)+' '+(60+rx*.92)+' '+(cy+ry*.08)+'" stroke="'+pc+'" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/>';break;
+    case 'classic':if(c.stars>=3)pat='<path d="M'+(60-rx*0.5)+' '+(top+10)+'Q60 '+(top+16)+' '+(60+rx*0.5)+' '+(top+10)+'" stroke="'+pc+'" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>';break;
+    case 'cheekmarks':patSide='<path d="M'+(ex-11)+' '+(ey+6)+'l7 2.5-7 2.5Z" fill="'+pc+'"/>';break;
   }
 
   // Mouth
@@ -572,14 +585,30 @@ function art(c){
     frost:'<path d="M60 '+(top-20)+'L64 '+(top-4)+'L60 '+(top+4)+'L56 '+(top-4)+'Z" fill="#fff" '+S+'/><path d="M47 '+(top-10)+'L57 '+(top-1)+'M73 '+(top-10)+'L63 '+(top-1)+'" '+S+'/>',
     gale:'<path d="M58 '+(top+4)+'Q50 '+(top-10)+' 54 '+(top-22)+'Q60 '+(top-10)+' 62 '+(top+2)+'ZM62 '+(top+4)+'Q66 '+(top-12)+' 74 '+(top-16)+'Q70 '+(top-4)+' 66 '+(top+4)+'Z" fill="'+l+'" '+S+'/>'
   }[c.type];
+  const tailV=lk.tailKind==='type'?tail:{
+    none:'',
+    puff:'<circle cx="'+(tx+8)+'" cy="'+(ty-2)+'" r="8" fill="'+l+'" '+S+'/>',
+    curly:'<path d="M'+tx+' '+(ty+2)+'C'+(tx+18)+' '+(ty+4)+' '+(tx+22)+' '+(ty-18)+' '+(tx+12)+' '+(ty-20)+'C'+(tx+6)+' '+(ty-21)+' '+(tx+6)+' '+(ty-12)+' '+(tx+12)+' '+(ty-12)+'" stroke="'+d+'" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M'+tx+' '+(ty+2)+'C'+(tx+18)+' '+(ty+4)+' '+(tx+22)+' '+(ty-18)+' '+(tx+12)+' '+(ty-20)+'C'+(tx+6)+' '+(ty-21)+' '+(tx+6)+' '+(ty-12)+' '+(tx+12)+' '+(ty-12)+'" stroke="'+m+'" stroke-width="4" fill="none" stroke-linecap="round"/>',
+    spikes:'<path d="M'+tx+' '+ty+'L'+(tx+16)+' '+(ty-10)+'L'+(tx+10)+' '+(ty-2)+'L'+(tx+22)+' '+(ty-2)+'L'+(tx+10)+' '+(ty+4)+'L'+(tx+16)+' '+(ty+12)+'Z" fill="'+d+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"/>'
+  }[lk.tailKind];
+  const crestV=lk.crestKind==='type'?crest:{
+    none:'',
+    horn:'<path d="M56 '+(top+4)+'L60 '+(top-16)+'L64 '+(top+4)+'Z" fill="'+l+'" '+S+'/>',
+    curl:'<path d="M60 '+(top+3)+'C60 '+(top-10)+' 70 '+(top-14)+' 70 '+(top-6)+'C70 '+(top-1)+' 64 '+(top-1)+' 64 '+(top-5)+'" stroke="'+d+'" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    crown:'<path d="M50 '+(top+5)+'L52 '+(top-8)+'L56 '+(top+1)+'L60 '+(top-11)+'L64 '+(top+1)+'L68 '+(top-8)+'L70 '+(top+5)+'Z" fill="'+l+'" '+S+'/>'
+  }[lk.crestKind];
+  let fluff='',scales='';
+  if(lk.texture==='fluff')for(let k=0;k<9;k++){const a=Math.PI*(1.05+k*0.1125);fluff+='<circle cx="'+(60+rx*Math.cos(a)).toFixed(1)+'" cy="'+(cy+ry*Math.sin(a)).toFixed(1)+'" r="6" fill="'+m+'" stroke="'+d+'" stroke-width="2.5"/>'}
+  if(lk.texture==='scales')for(let k=0;k<6;k++){const sx=60+(k%3-1)*rx*.42+(k>2?rx*.2:0),sy=cy-ry*.05+(k>2?ry*.28:0);scales+='<path d="M'+(sx-4).toFixed(1)+' '+sy.toFixed(1)+'q4 4 8 0" stroke="'+d+'" stroke-width="1.8" fill="none" opacity=".4"/>'}
   const aura=(c.stars>=4?'<circle cx="60" cy="68" r="56" fill="'+m+'" opacity=".16"/><circle cx="60" cy="68" r="44" fill="'+l+'" opacity=".12"/>':'')
     +(c.stars>=6?'<circle cx="60" cy="68" r="60" fill="none" stroke="#ffc93c" stroke-width="2.5" stroke-dasharray="3 7" opacity=".85"/>':'');
   const gem=c.stars>=6?'<path d="M60 '+(top+5)+'l5 6-5 6-5-6Z" fill="#ffc93c" stroke="#7a4f00" stroke-width="1.5"/>':'';
   return '<svg class="glint" viewBox="0 0 120 120" aria-hidden="true">'+aura
     +'<ellipse cx="60" cy="'+shadowY+'" rx="'+(rx*(lk.feet==='none'?.75:1))+'" ry="5" fill="#000" opacity=".28"/>'
-    +mir(wing)+tail+crest+mir(ear+arm)
+    +'<g transform="rotate('+lk.tilt+' 60 '+(cy+ry)+')">'
+    +mir(wing)+tailV+crestV+mir(ear+arm)+fluff
     +'<path d="'+bodyPath(lk.shape,cy,rx,ry)+'" fill="'+m+'" stroke="'+d+'" stroke-width="3" stroke-linejoin="round"/>'
-    +belly+pat+gem+mir(foot+patSide+eye+extraSide)+center+extraCenter+mouth+'</svg>';
+    +belly+scales+pat+gem+mir(foot+patSide+eye+extraSide)+center+extraCenter+mouth+'</g></svg>';
 }
 const cap=(gold,color)=>`<svg viewBox="-24 -24 48 48" style="width:100%;height:100%;overflow:visible">${gold?'<circle r="22" fill="#ffc93c" opacity=".35"/>':''}<path d="M0-21L6-7L21-6L9 4L13 19L0 11L-13 19L-9 4L-21-6L-6-7Z" fill="${color||(gold?'#ffe066':'#ffc93c')}" stroke="${color?(gold?'#ffc93c':'#fff'):(gold?'#fff':'#7a4f00')}" stroke-width="3" stroke-linejoin="round"/><circle r="6" fill="${color?'#fff':gold?'#fff':'#ff4f8b'}" stroke="${color?'rgba(0,0,0,.35)':gold?'#c98a00':'#7a0a35'}" stroke-width="2"/><circle cx="-2" cy="-2" r="2" fill="#fff"/></svg>`;
 
