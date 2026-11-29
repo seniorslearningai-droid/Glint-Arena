@@ -9,7 +9,7 @@ All the creatures, names and art in this game are original.
 - **Speed roulette:** stop the marker in the green zone to attack first.
 - **Mash:** every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.
 - **Guard:** press when the red ring meets the green ring.
-- **Catch:** you get one Star Capsule for each wild Glint. Stop the star wheel first: a red star gives the biggest catch bonus, then blue, black and purple. Red is the most common (40%), then black (30%), blue (20%) and purple (10%). Gold Capsules catch better, and **Skip catching** lets the rest go.
+- **Catch:** you get one Star Capsule for each wild Glint. Stop the star wheel first: a purple star gives the biggest catch bonus, then black, blue and red. Red is the most common (40%), then black (30%), blue (20%) and purple (10%). Gold Capsules catch better, and **Skip catching** lets the rest go.
 - **Try again:** after losing a battle, replay the same squad.
 - **Free Box:** opens once after every battle for a free 2★–3★ card, with a rare 5★.
 - **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then the next boss in the rotation takes its place.

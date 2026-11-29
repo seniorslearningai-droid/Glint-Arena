@@ -454,7 +454,7 @@ screens.home=()=>{
       <li><b>Speed roulette</b>Stop the marker in the green zone to strike first.</li>
       <li><b>Mash</b>Every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.</li>
       <li><b>Guard</b>Press when the red ring meets the green ring.</li>
-      <li><b>Catch</b>Stop the star wheel. Red catches best, then blue, black and purple. Save Gold Capsules for high-star Glints.</li>
+      <li><b>Catch</b>Stop the star wheel. Purple catches best, then black, blue and red. Save Gold Capsules for high-star Glints.</li>
     </ol>
     <p class="keys">Space or Enter works as the big button. Wins: ${save.wins} · Catches: ${save.caught} · Gold Capsules: ${save.gold}<br>Next boss: ${curBoss().name} ${starStr(6)} · ${bossLeft()?`${bossLeft()} more win${bossLeft()===1?'':'s'} to unlock`:'ready to battle!'}</p>
   </div>`;
@@ -752,10 +752,10 @@ async function wildTurn(wi){
 // Star wheel: 10 equal slices. Red ×4 (40%), black ×3 (30%), blue ×2 (20%), purple ×1 (10%).
 const WHEEL=['red','black','red','blue','black','red','purple','black','red','blue'];
 const STARS={
-  red:{c:'#ff3b3b',name:'Red star',bonus:.35},
-  blue:{c:'#2f7bff',name:'Blue star',bonus:.2},
-  black:{c:'#16161d',name:'Black star',bonus:.08},
-  purple:{c:'#9b4dff',name:'Purple star',bonus:0}
+  red:{c:'#ff3b3b',name:'Red star',bonus:0},
+  blue:{c:'#2f7bff',name:'Blue star',bonus:.08},
+  black:{c:'#16161d',name:'Black star',bonus:.2},
+  purple:{c:'#9b4dff',name:'Purple star',bonus:.35}
 };
 function starPts(cx,cy,R,r){const p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;p.push((cx+Math.cos(a)*q).toFixed(1)+','+(cy+Math.sin(a)*q).toFixed(1))}return p.join(' ')}
 function wheelSVG(){
@@ -818,7 +818,7 @@ async function catchPhase(){
           +`<button class="ghost skip" id="skipc">Skip catching</button>`;
         const gt=$('#gt');if(gt)gt.onclick=()=>{useGold=!useGold;sfx.tap();drawToggle();say()};
         $('#skipc').onclick=()=>{sfx.tap();if(B.onSkip)B.onSkip()}};
-      const say=()=>msg(`Catch <b>${w.name}</b>! Press <b>STOP</b> to spin the star wheel. <span style="color:#ff6b6b">Red</span> catches best, then <span style="color:#6aa4ff">blue</span>, black and <span style="color:#b98aff">purple</span>.${useGold?' <b style="color:var(--gold)">Gold Capsule ready!</b>':save.gold>0?' Tap Gold Capsule to use one.':''}`);
+      const say=()=>msg(`Catch <b>${w.name}</b>! Press <b>STOP</b> to spin the star wheel. <span style="color:#b98aff">Purple</span> catches best, then black, <span style="color:#6aa4ff">blue</span> and <span style="color:#ff6b6b">red</span>.${useGold?' <b style="color:var(--gold)">Gold Capsule ready!</b>':save.gold>0?' Tap Gold Capsule to use one.':''}`);
       drawToggle();say();
       const q=await starWheel();
       cx.innerHTML='';
