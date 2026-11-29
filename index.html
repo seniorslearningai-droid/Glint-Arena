@@ -119,6 +119,8 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .dcard.unk .art{filter:brightness(0);opacity:.35}
 .dcard.unk{cursor:default}
 .dcard.inteam{border-color:var(--gold);background:var(--panel2)}
+.dcard.swapsel{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,79,139,.35)}
+.dcard.swapsel .tm{background:var(--pink);color:#fff}
 .dcard b{font-size:13px}
 .dcard{padding:6px}
 .dcard .dmain{background:none;border:0;padding:2px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
@@ -556,6 +558,12 @@ const curBoss=()=>BOSSES[save.boss.idx%BOSSES.length];
 const bossLeft=()=>Math.max(0,save.boss.need-save.boss.prog);
 save.team=save.team.filter(id=>byId[id]&&save.coll[id]);
 if(!save.team.length)save.team=[Object.keys(save.coll).find(id=>byId[id])||'embertot'];
+// The team always battles with exactly 3 Glints.
+function fillTeam(){
+  save.team=save.team.filter((id,i)=>save.team.indexOf(id)===i).slice(0,3);
+  const spare=DEX.filter(c=>save.coll[c.id]&&!save.team.includes(c.id)).sort((a,b)=>(b.stars-a.stars)||(lvOf(b.id)-lvOf(a.id)));
+  while(save.team.length<3&&spare.length)save.team.push(spare.shift().id);
+}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 // ---------------- Audio ----------------
@@ -689,13 +697,15 @@ screens.choose=(squads=[rollWild(),rollWild(),rollWild()])=>{
 };
 
 screens.dex=()=>{
+  let swapOut=null;
+  fillTeam();persist();
   const render=()=>{
     app.innerHTML=`<div class="screen">
       <div class="head"><button class="ghost" id="back">← Home</button><h2>Collection</h2><span class="stars" style="font-family:var(--display)">Team ${save.team.length}/3</span></div>
-      <p class="hint">Tap a caught Glint to add it to your team or take it out. A team holds up to 3. Spend coins to level up: you have <b style="color:var(--gold)">${save.coins} coins</b>.</p>
+      <p class="hint">Your team always battles with exactly 3 Glints. Tap a team Glint to pick it, then tap another Glint to swap it in. Spend coins to level up: you have <b style="color:var(--gold)">${save.coins} coins</b>.</p>
       <div class="dex">${DEX_SORTED.map(c=>{const has=save.coll[c.id],inT=save.team.includes(c.id),lv=lvOf(c.id),cost=lvCost(lv,c.stars);
         const up=!has?'':lv>=MAX_LV?'<span class="lvmax">Lv '+lv+' · MAX</span>':`<button class="lvup" data-id="${c.id}" ${save.coins<cost?'disabled':''}>Lv ${lv} → ${lv+1} · ${cost} coins</button>`;
-        return `<div class="dcard ${has?'':'unk'} ${inT?'inteam':''}"><button class="dmain" data-id="${c.id}" ${has?'':'disabled'}>${inT?'<span class="tm">TEAM</span>':''}${has?`<span class="cnt">×${has}</span>`:''}<div class="art">${art(c)}</div><b>${has?c.name:'???'}</b><span class="stars">${starStr(c.stars)}</span>${has?chip(c.type):''}</button>${up}</div>`}).join('')}</div>
+        return `<div class="dcard ${has?'':'unk'} ${inT?'inteam':''} ${swapOut===c.id?'swapsel':''}"><button class="dmain" data-id="${c.id}" ${has?'':'disabled'}>${inT?`<span class="tm">${swapOut===c.id?'SWAP OUT':'TEAM'}</span>`:''}${has?`<span class="cnt">×${has}</span>`:''}<div class="art">${art(c)}</div><b>${has?c.name:'???'}</b><span class="stars">${starStr(c.stars)}</span>${has?chip(c.type):''}</button>${up}</div>`}).join('')}</div>
     </div>`;
     $('#back').onclick=()=>go('home');
     app.querySelectorAll('.lvup').forEach(b=>b.onclick=()=>{
@@ -706,8 +716,9 @@ screens.dex=()=>{
     });
     app.querySelectorAll('.dmain:not([disabled])').forEach(b=>b.onclick=()=>{
       const id=b.dataset.id,i=save.team.indexOf(id);
-      if(i>=0){if(save.team.length>1)save.team.splice(i,1)}
-      else{if(save.team.length>=3)save.team.shift();save.team.push(id)}
+      if(i>=0){swapOut=swapOut===id?null:id}
+      else if(save.team.length<3){save.team.push(id)}
+      else{const k=swapOut?save.team.indexOf(swapOut):0;save.team[k]=id;swapOut=null}
       sfx.tap();persist();render();
     });
   };
@@ -725,7 +736,7 @@ screens.battleView=(list,mode)=>{
   const hpMul={squad:1.1,boss:4}[mode];
   B={mode,
      wilds:list.map(wd=>{const s=stats(wd,WILD_LV),max=Math.round(s.hp*hpMul);return {...wd,...s,atk:mode==='boss'?Math.round(s.atk*1.1):s.atk,hp:max,max}}),
-     team:save.team.map(id=>{const c=byId[id],s=stats(c,lvOf(id));return {...c,...s,max:s.hp}}),
+     team:(fillTeam(),save.team).map(id=>{const c=byId[id],s=stats(c,lvOf(id));return {...c,...s,max:s.hp}}),
      tgt:0,star:0};
   const multi=B.wilds.length>1;
   app.innerHTML=`<div class="screen">

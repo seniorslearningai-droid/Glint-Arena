@@ -7,6 +7,7 @@ All the creatures, names and art in this game are original.
 ## How to play
 
 - **Speed roulette:** stop the marker in the green zone to attack first.
+- **Team:** you always battle with exactly 3 Glints. In Team & Collection, tap a team Glint, then tap another Glint to swap it in.
 - **Mash:** every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.
 - **Guard:** press when the red ring meets the green ring.
 - **Catch:** you get one Star Capsule for each wild Glint. Stop the star wheel first: a purple star always catches the Glint, a black star makes it hard to escape (at least 85% catch chance), blue adds a little and red adds nothing. Red is the most common (40%), then black (30%), blue (20%) and purple (10%). Gold Capsules catch better, and **Skip catching** lets the rest go.
