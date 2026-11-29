@@ -300,7 +300,7 @@ const mult=(a,b)=>STRONG[a].includes(b)?1.6:STRONG[b].includes(a)?0.6:1;
 const DEX=[
   {id:'embertot',name:'Embertot',type:'blaze',stars:1,body:'round',ears:'cat',spd:6,move:'Ember Pop'},
   {id:'cindrake',name:'Cindrake',type:'blaze',stars:3,body:'tall',ears:'horns',spd:6,move:'Cinder Claw'},
-  {id:'pyrolynx',name:'Pyrolynx',type:'blaze',stars:5,body:'wide',ears:'cat',spd:8,move:'Solar Pounce'},
+  {id:'pyrolynx',name:'Pyrolynx',type:'blaze',stars:5,body:'wide',ears:'cat',spd:8,move:'Solar Pounce',classic:true},
   {id:'puddlop',name:'Puddlop',type:'tide',stars:1,body:'round',ears:'none',spd:4,move:'Bubble Bop'},
   {id:'brinefin',name:'Brinefin',type:'tide',stars:2,body:'wide',ears:'fins',spd:5,move:'Brine Slam'},
   {id:'tidalisk',name:'Tidalisk',type:'tide',stars:4,body:'tall',ears:'fins',spd:6,move:'Riptide Coil'},
@@ -416,6 +416,8 @@ function lookOf(c){
     feet:pick(c.wings?['two','none']:['two','two','four','none'])
   };
   if(c.boss){lk.eyes='fierce';lk.mouth='grin'}
+  // classic: keep the original look (plain oval body, round eyes, smile, top marking)
+  if(c.classic)Object.assign(lk,{hue:0,light:0,shape:'ellipse',eyes:'round',mouth:'smile',belly:'oval',pattern:'classic',extra:'none',feet:'two'});
   return LOOKS[c.id]=lk;
 }
 function bodyPath(shape,cy,rx,ry){
@@ -493,6 +495,7 @@ function art(c){
     case 'mask':pat='<ellipse cx="60" cy="'+ey+'" rx="'+(rx*.78)+'" ry="9" fill="'+d+'" opacity=".38"/>';break;
     case 'bellystar':pat='<polygon points="'+starPts(60,by,7,3)+'" fill="'+d+'" opacity=".5"/>';break;
     case 'band':pat='<path d="M'+(60-rx*.92)+' '+(cy+ry*.08)+'Q60 '+(cy+ry*.3)+' '+(60+rx*.92)+' '+(cy+ry*.08)+'" stroke="'+d+'" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/>';break;
+    case 'classic':if(c.stars>=3)pat='<path d="M'+(60-rx*0.5)+' '+(top+10)+'Q60 '+(top+16)+' '+(60+rx*0.5)+' '+(top+10)+'" stroke="'+d+'" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>';break;
     case 'cheekmarks':patSide='<path d="M'+(ex-11)+' '+(ey+6)+'l7 2.5-7 2.5Z" fill="'+d+'"/>';break;
   }
 
