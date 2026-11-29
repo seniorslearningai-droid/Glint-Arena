@@ -1194,16 +1194,16 @@ function cardShop(list){
       const it=list[i++],c=byId[it.id];
       const slot=ov.querySelector('#mslot'),pc=document.createElement('div');pc.className='pcard';slot.appendChild(pc);
       tone(300,.5,'sawtooth',.03,0,600);
-      pc.animate([{transform:'scaleY(0)'},{transform:'scaleY(1) translateZ(0)'},{transform:'scaleY(1) translateY(30px) translateZ(140px) rotateX(-30deg)',opacity:0}],{duration:1300,easing:'ease-in-out',fill:'forwards'});
+      pc.animate([{transform:'scaleY(0)'},{transform:'scaleY(1) translateZ(0)'},{transform:'scaleY(1) translateY(30px) translateZ(140px) rotateX(-30deg)',opacity:0}],{duration:700,easing:'ease-in-out',fill:'forwards'});
       setTimeout(()=>{
         if(t!==token)return;pc.remove();
         const card=document.createElement('div');card.className='gcard';
         card.innerHTML=`<div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${chip(c.type)}<span>Lv ${lvOf(c.id)}${it.isNew?' <span class="new">NEW</span>':''}</span>`;
         ov.querySelector('#cardrow').appendChild(card);sfx.good();
-        setTimeout(next,450);
-      },1250);
+        setTimeout(next,200);
+      },650);
     };
-    setTimeout(next,700);
+    setTimeout(next,350);
   });
 }
 function sparkles(at,gold,color){
