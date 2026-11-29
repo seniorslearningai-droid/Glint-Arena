@@ -374,7 +374,7 @@ function art(c){
   const mouth=`<path d="M54 ${ey+9}Q60 ${ey+14} 66 ${ey+9}" stroke="${ink}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`+(c.stars>=4?`<path d="M56.5 ${ey+10.6}l1.8 4 1.6-3.4Z" fill="#fff"/>`:'');
   return `<svg class="glint" viewBox="0 0 120 120" aria-hidden="true">${aura}<ellipse cx="60" cy="${cy+ry+3}" rx="${rx}" ry="5" fill="#000" opacity=".28"/>${mir(wing)}${tail}${crest}${mir(ear+arm)}<ellipse cx="60" cy="${cy}" rx="${rx}" ry="${ry}" fill="${m}" stroke="${d}" stroke-width="3"/><ellipse cx="60" cy="${cy+ry*0.32}" rx="${rx*0.6}" ry="${ry*0.55}" fill="${l}"/>${marks}${spots}${gem}${mir(foot+eye)}${mouth}</svg>`;
 }
-const cap=gold=>`<svg viewBox="-24 -24 48 48" style="width:100%;height:100%;overflow:visible">${gold?'<circle r="22" fill="#ffc93c" opacity=".35"/>':''}<path d="M0-21L6-7L21-6L9 4L13 19L0 11L-13 19L-9 4L-21-6L-6-7Z" fill="${gold?'#ffe066':'#ffc93c'}" stroke="${gold?'#fff':'#7a4f00'}" stroke-width="3" stroke-linejoin="round"/><circle r="6" fill="${gold?'#fff':'#ff4f8b'}" stroke="${gold?'#c98a00':'#7a0a35'}" stroke-width="2"/><circle cx="-2" cy="-2" r="2" fill="#fff"/></svg>`;
+const cap=(gold,color)=>`<svg viewBox="-24 -24 48 48" style="width:100%;height:100%;overflow:visible">${gold?'<circle r="22" fill="#ffc93c" opacity=".35"/>':''}<path d="M0-21L6-7L21-6L9 4L13 19L0 11L-13 19L-9 4L-21-6L-6-7Z" fill="${color||(gold?'#ffe066':'#ffc93c')}" stroke="${color?(gold?'#ffc93c':'#fff'):(gold?'#fff':'#7a4f00')}" stroke-width="3" stroke-linejoin="round"/><circle r="6" fill="${color?'#fff':gold?'#fff':'#ff4f8b'}" stroke="${color?'rgba(0,0,0,.35)':gold?'#c98a00':'#7a0a35'}" stroke-width="2"/><circle cx="-2" cy="-2" r="2" fill="#fff"/></svg>`;
 
 // ---------------- Save ----------------
 const KEY='glint-arena-v1';
@@ -832,7 +832,7 @@ async function catchPhase(){
       msg(`<b style="color:${q==='black'?'#fff':STARS[q].c}">${STARS[q].name}!</b> ${STARS[q].sure?`Guaranteed catch!${useGold?' Your Gold Capsule is saved.':''}`:STARS[q].bonus?`Catch chance +${Math.round(STARS[q].bonus*100)}%.`:'No bonus this time.'}`+(gold?' <b style="color:var(--gold)">Gold Capsule!</b>':'')+' Throw!');
       const ar=arena.getBoundingClientRect(),wr=wild.getBoundingClientRect();
       const x=wr.left-ar.left+wr.width/2,y=wr.top-ar.top+wr.height*.6;
-      const capEl=document.createElement('div');capEl.className='capsule';capEl.innerHTML=cap(gold);capEl.style.left=x+'px';capEl.style.top=y+'px';
+      const capEl=document.createElement('div');capEl.className='capsule';capEl.innerHTML=cap(gold,STARS[q].c);capEl.style.left=x+'px';capEl.style.top=y+'px';
       $('#fx').appendChild(capEl);
       tone(400,.3,'triangle',.05,0,900);
       await anim(capEl,[{transform:`translate(0,${ar.height-y+40}px) scale(1.6) rotate(0)`},{transform:'translate(0,0) scale(1) rotate(720deg)'}],620,'cubic-bezier(.25,.7,.4,1)');
@@ -847,7 +847,7 @@ async function catchPhase(){
         await sleep(380);
       }
       if(ok){
-        caught=true;B.caught=(B.caught||0)+1;sfx.win();sparkles(capEl,gold);
+        caught=true;B.caught=(B.caught||0)+1;sfx.win();sparkles(capEl,gold,STARS[q].c);
         await sleep(900);
         const isNew=!save.coll[w.id];
         save.coll[w.id]=(save.coll[w.id]||0)+1;save.caught++;
@@ -882,9 +882,9 @@ function anim(el,frames,dur,easing){
   return new Promise((r,j)=>{if(!el||!el.animate){setTimeout(()=>t===token?r():j(CANCEL),dur);return}
     const a=el.animate(frames,{duration:dur,easing,fill:'forwards'});a.onfinish=()=>t===token?r():j(CANCEL)});
 }
-function sparkles(at,gold){
+function sparkles(at,gold,color){
   const fx=$('#fx');if(!fx)return;const x=parseFloat(at.style.left),y=parseFloat(at.style.top);
-  for(let i=0;i<10;i++){const s=document.createElement('div');s.className='spark';s.innerHTML=cap(gold);s.style.left=x+'px';s.style.top=y+'px';fx.appendChild(s);
+  for(let i=0;i<10;i++){const s=document.createElement('div');s.className='spark';s.innerHTML=cap(gold,color);s.style.left=x+'px';s.style.top=y+'px';fx.appendChild(s);
     const a=i/10*Math.PI*2,r=rnd(50,90);
     s.animate([{transform:'translate(0,0) scale(.4)',opacity:1},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r}px) scale(1)`,opacity:0}],{duration:800,easing:'ease-out',fill:'forwards'});
     setTimeout(()=>s.remove(),820)}
