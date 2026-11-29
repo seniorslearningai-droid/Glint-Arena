@@ -420,9 +420,9 @@ const randBoss=()=>Math.floor(Math.random()*BOSSES.length);
 const BOSS_UNLOCK=5, BOSS_PENALTY=0;
 // Base catch chance by star grade: the better the Glint, the harder the catch.
 const CATCH_BASE={1:.7,2:.6,3:.5,4:.38,5:.25,6:.15};
-// Levels: wild Glints are Lv 10 and bosses Lv 15 (above the Lv 10 cap players can reach).
+// Levels: wild Glints are Lv 10 and bosses Lv 20 (above the Lv 10 cap players can reach).
 // Caught Glints usually start at Lv 1 (see catchLv) and level up with coins.
-const WILD_LV=10,BOSS_LV=15,MAX_LV=10;
+const WILD_LV=10,BOSS_LV=20,MAX_LV=10;
 // Level of a freshly caught Glint: 5% Lv 3, 10% Lv 2, otherwise Lv 1.
 const catchLv=()=>{const r=Math.random();return r<.05?3:r<.15?2:1};
 const lvMul=lv=>1+(lv-1)*0.06;
@@ -681,7 +681,7 @@ screens.home=()=>{
       <li><b>Speed roulette</b>Stop the marker in the green zone to strike first.</li>
       <li><b>Mash</b>Every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.</li>
       <li><b>Guard</b>Press when the red ring meets the green ring.</li>
-      <li><b>Level up</b>Wild Glints are Lv 10 and bosses are Lv 15. Caught Glints usually start at Lv 1, with a 10% chance of Lv 2 and a 5% chance of Lv 3. Spend coins from battles to level them up, up to Lv 10.</li>
+      <li><b>Level up</b>Wild Glints are Lv 10 and bosses are Lv 20. Caught Glints usually start at Lv 1, with a 10% chance of Lv 2 and a 5% chance of Lv 3. Spend coins from battles to level them up, up to Lv 10.</li>
       <li><b>Catch</b>Stop the star wheel. A purple star always catches. Black is hard to escape from. Blue helps a little, and red gives no bonus. Save Gold Capsules for high-star Glints.</li>
     </ol>
     <p class="keys">Space or Enter works as the big button. Coins: ${save.coins} · Wins: ${save.wins} · Catches: ${save.caught} · Gold Capsules: ${save.gold}<br>Next boss: ${curBoss().name} ${starStr(6)} · ${bossLeft()?`${bossLeft()} more win${bossLeft()===1?'':'s'} to unlock`:'ready to battle!'}</p>
