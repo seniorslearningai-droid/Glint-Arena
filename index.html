@@ -331,9 +331,11 @@ const TYPES={
   volt:{name:'Volt',m:'#ffd23f',d:'#9c7300',l:'#fff4c4'},
   stone:{name:'Stone',m:'#b38e6d',d:'#634936',l:'#efdfcf'},
   frost:{name:'Frost',m:'#93e4f2',d:'#2f8fa5',l:'#f0fdff'},
-  gale:{name:'Gale',m:'#9fd8c8',d:'#2e7d6b',l:'#e6fbf5'}
+  gale:{name:'Gale',m:'#9fd8c8',d:'#2e7d6b',l:'#e6fbf5'},
+  night:{name:'Night',m:'#8f7ff5',d:'#3a2d8f',l:'#e3deff'}
 };
-const STRONG={blaze:['leaf','frost'],tide:['blaze','stone'],leaf:['tide','stone'],volt:['tide','frost','gale'],stone:['volt','blaze','gale'],frost:['leaf','volt'],gale:['leaf','tide']};
+// Night beats Tide (the moon pulls the tides) and Gale (the night air falls still); Blaze and Volt light up the dark.
+const STRONG={blaze:['leaf','frost','night'],tide:['blaze','stone'],leaf:['tide','stone'],volt:['tide','frost','gale','night'],stone:['volt','blaze','gale'],frost:['leaf','volt'],gale:['leaf','tide'],night:['tide','gale']};
 const mult=(a,b)=>STRONG[a].includes(b)?1.6:STRONG[b].includes(a)?0.6:1;
 
 const DEX=[
@@ -400,6 +402,8 @@ const DEX=[
   {id:'tuskfrost',name:'Tuskfrost',type:'frost',stars:4,body:'wide',ears:'horns',spd:5,move:'Glacier Tusk'},
   {id:'featherpip',name:'Featherpip',type:'gale',stars:2,body:'round',ears:'bunny',spd:9,move:'Feather Dart',wings:true},
   {id:'stormfinch',name:'Stormfinch',type:'gale',stars:4,body:'tall',ears:'tuft',spd:11,move:'Storm Swoop',wings:true},
+  // Night Glints
+  {id:'noxling',name:'Noxling',type:'night',stars:1,body:'round',ears:'bat',spd:7,move:'Night Nibble',look:{eyes:'big',crestKind:'type',tailKind:'type'}},
   {id:'celestara',name:'Celestara',type:'frost',stars:6,body:'tall',ears:'horns',spd:10,move:'Nova Crown',boss:true},
   {id:'pyromane',name:'Pyromane',type:'blaze',stars:6,body:'wide',ears:'horns',spd:9,move:'Inferno Mane',boss:true},
   {id:'abyssion',name:'Abyssion',type:'tide',stars:6,body:'tall',ears:'fins',spd:8,move:'Abyss Surge',boss:true},
@@ -410,7 +414,7 @@ const DEX=[
 ];
 const byId=Object.fromEntries(DEX.map(c=>[c.id,c]));
 // Collection order: grouped by type, then bosses last within each type, then by stars.
-const TYPE_ORDER=['blaze','tide','leaf','volt','stone','frost','gale'];
+const TYPE_ORDER=['blaze','tide','leaf','volt','stone','frost','gale','night'];
 const DEX_SORTED=[...DEX].sort((a,b)=>(TYPE_ORDER.indexOf(a.type)-TYPE_ORDER.indexOf(b.type))||a.stars-b.stars);
 const BOSSES=DEX.filter(c=>c.boss);
 // Every boss has an equal chance of being the next one.
@@ -468,6 +472,8 @@ function lookOf(c){
   if(c.boss){lk.eyes='fierce';lk.mouth='grin'}
   // classic: keep the original look (plain oval body, round eyes, smile, top marking)
   if(c.classic)Object.assign(lk,{hue:0,light:0,shape:'ellipse',eyes:'round',mouth:'smile',belly:'oval',pattern:'classic',extra:'none',feet:'two',scale:1,aspect:0,crestKind:'type',tailKind:'type',arms:'small',texture:'none',iris:null,accent:0,tilt:0});
+  // look: a species can set specific details (e.g. {eyes:'big'}); everything else stays automatic
+  if(c.look)Object.assign(lk,c.look);
   return LOOKS[c.id]=lk;
 }
 function bodyPath(shape,cy,rx,ry){
@@ -574,7 +580,8 @@ function art(c){
     volt:'<path d="M'+tx+' '+ty+'L'+(tx+12)+' '+(ty-6)+'L'+(tx+8)+' '+(ty-12)+'L'+(tx+24)+' '+(ty-24)+'L'+(tx+16)+' '+(ty-10)+'L'+(tx+20)+' '+(ty-6)+'L'+(tx+2)+' '+(ty+6)+'Z" fill="'+m+'" '+S+'/>',
     stone:'<path d="M'+tx+' '+ty+'L'+(tx+14)+' '+(ty-8)+'L'+(tx+22)+' '+(ty+2)+'L'+(tx+12)+' '+(ty+10)+'Z" fill="'+l+'" '+S+'/>',
     frost:'<circle cx="'+(tx+10)+'" cy="'+(ty-4)+'" r="10" fill="#fff" '+S+'/>',
-    gale:'<path d="M'+tx+' '+ty+'Q'+(tx+20)+' '+(ty-20)+' '+(tx+24)+' '+(ty-10)+'Q'+(tx+14)+' '+(ty-6)+' '+(tx+26)+' '+(ty+2)+'Q'+(tx+14)+' '+(ty+2)+' '+(tx+20)+' '+(ty+12)+'Q'+(tx+8)+' '+(ty+6)+' '+tx+' '+(ty+6)+'Z" fill="'+l+'" '+S+'/>'
+    gale:'<path d="M'+tx+' '+ty+'Q'+(tx+20)+' '+(ty-20)+' '+(tx+24)+' '+(ty-10)+'Q'+(tx+14)+' '+(ty-6)+' '+(tx+26)+' '+(ty+2)+'Q'+(tx+14)+' '+(ty+2)+' '+(tx+20)+' '+(ty+12)+'Q'+(tx+8)+' '+(ty+6)+' '+tx+' '+(ty+6)+'Z" fill="'+l+'" '+S+'/>',
+    night:'<path d="M'+tx+' '+ty+'Q'+(tx+16)+' '+(ty-2)+' '+(tx+15)+' '+(ty-16)+'" stroke="'+d+'" stroke-width="4" fill="none" stroke-linecap="round"/><polygon points="'+starPts(tx+15,ty-19,8,3.5)+'" fill="#fff4c4" '+S+'/>'
   }[c.type];
   const crest={
     blaze:'<path d="M52 '+(top+4)+'Q50 '+(top-12)+' 58 '+(top-22)+'Q58 '+(top-10)+' 64 '+(top-14)+'Q70 '+(top-4)+' 68 '+(top+4)+'Z" fill="#ffb02e" '+S+'/>',
@@ -583,7 +590,8 @@ function art(c){
     volt:'<path d="M62 '+(top-20)+'L54 '+(top-4)+'L60 '+(top-4)+'L56 '+(top+6)+'L68 '+(top-10)+'L62 '+(top-10)+'Z" fill="#fff4c4" '+S+'/>',
     stone:'<path d="M50 '+(top+6)+'L54 '+(top-8)+'L62 '+(top-4)+'L66 '+(top-12)+'L72 '+(top+6)+'Z" fill="'+l+'" '+S+'/>',
     frost:'<path d="M60 '+(top-20)+'L64 '+(top-4)+'L60 '+(top+4)+'L56 '+(top-4)+'Z" fill="#fff" '+S+'/><path d="M47 '+(top-10)+'L57 '+(top-1)+'M73 '+(top-10)+'L63 '+(top-1)+'" '+S+'/>',
-    gale:'<path d="M58 '+(top+4)+'Q50 '+(top-10)+' 54 '+(top-22)+'Q60 '+(top-10)+' 62 '+(top+2)+'ZM62 '+(top+4)+'Q66 '+(top-12)+' 74 '+(top-16)+'Q70 '+(top-4)+' 66 '+(top+4)+'Z" fill="'+l+'" '+S+'/>'
+    gale:'<path d="M58 '+(top+4)+'Q50 '+(top-10)+' 54 '+(top-22)+'Q60 '+(top-10)+' 62 '+(top+2)+'ZM62 '+(top+4)+'Q66 '+(top-12)+' 74 '+(top-16)+'Q70 '+(top-4)+' 66 '+(top+4)+'Z" fill="'+l+'" '+S+'/>',
+    night:'<path d="M63 '+(top-21)+'A12 12 0 0 0 63 '+(top+3)+'A16 16 0 0 1 63 '+(top-21)+'Z" fill="#fff4c4" '+S+'/>'
   }[c.type];
   const tailV=lk.tailKind==='type'?tail:{
     none:'',
