@@ -120,7 +120,13 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .dcard.unk{cursor:default}
 .dcard.inteam{border-color:var(--gold);background:var(--panel2)}
 .dcard b{font-size:13px}
-.dcard .xp{font-size:10px;color:var(--muted);font-weight:800}
+.dcard{padding:6px}
+.dcard .dmain{background:none;border:0;padding:2px 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+.dcard .dmain:disabled{cursor:default}
+.lvup{margin-top:4px;width:100%;background:var(--gold);color:var(--gold-ink);border:2px solid var(--gold-d);border-radius:9px;font-size:11px;font-weight:900;padding:4px 2px}
+.lvup:disabled{background:var(--panel2);color:var(--muted);border-color:var(--line);cursor:default}
+.lvmax{margin-top:4px;font-size:11px;font-weight:900;color:var(--gold)}
+.lvtag{font-size:10px;font-weight:900;color:var(--fg);background:rgba(255,255,255,.12);border-radius:6px;padding:1px 5px;white-space:nowrap}
 .dcard .cnt{position:absolute;top:6px;right:8px;font-size:11px;color:var(--muted);font-weight:900}
 .dcard .tm{position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:1px 5px}
 
@@ -299,6 +305,23 @@ const DEX=[
   {id:'floemane',name:'Floemane',type:'frost',stars:3,body:'tall',ears:'horns',spd:6,move:'Floe Charge'},
   {id:'breezlet',name:'Breezlet',type:'gale',stars:1,body:'round',ears:'tuft',spd:8,move:'Breeze Bop',wings:true},
   {id:'cloudimp',name:'Cloudimp',type:'gale',stars:3,body:'round',ears:'bat',spd:9,move:'Cloud Burst',wings:true,spots:true},
+  // Even more species
+  {id:'emberoo',name:'Emberoo',type:'blaze',stars:2,body:'round',ears:'bunny',spd:7,move:'Hop Scorch',spots:true},
+  {id:'flarefox',name:'Flarefox',type:'blaze',stars:3,body:'tall',ears:'cat',spd:9,move:'Flare Tail'},
+  {id:'scorchion',name:'Scorchion',type:'blaze',stars:4,body:'wide',ears:'antenna',spd:6,move:'Scorch Sting'},
+  {id:'bubbun',name:'Bubbun',type:'tide',stars:1,body:'round',ears:'bunny',spd:5,move:'Bubble Hop'},
+  {id:'clawtide',name:'Clawtide',type:'tide',stars:2,body:'wide',ears:'antenna',spd:4,move:'Tide Pinch',spots:true},
+  {id:'acornip',name:'Acornip',type:'leaf',stars:1,body:'round',ears:'tuft',spd:6,move:'Acorn Toss'},
+  {id:'vinesnap',name:'Vinesnap',type:'leaf',stars:3,body:'tall',ears:'horns',spd:6,move:'Vine Snap'},
+  {id:'sparkitten',name:'Sparkitten',type:'volt',stars:2,body:'round',ears:'cat',spd:10,move:'Spark Pounce'},
+  {id:'boltusk',name:'Boltusk',type:'volt',stars:3,body:'wide',ears:'horns',spd:6,move:'Bolt Gore'},
+  {id:'rubblet',name:'Rubblet',type:'stone',stars:1,body:'round',ears:'none',spd:2,move:'Rubble Roll',spots:true},
+  {id:'quarrix',name:'Quarrix',type:'stone',stars:3,body:'tall',ears:'bolt',spd:4,move:'Quarry Crush',spots:true},
+  {id:'geodome',name:'Geodome',type:'stone',stars:4,body:'wide',ears:'tuft',spd:3,move:'Geode Slam'},
+  {id:'iciclaw',name:'Iciclaw',type:'frost',stars:2,body:'tall',ears:'cat',spd:7,move:'Icicle Swipe'},
+  {id:'tuskfrost',name:'Tuskfrost',type:'frost',stars:4,body:'wide',ears:'horns',spd:5,move:'Glacier Tusk'},
+  {id:'featherpip',name:'Featherpip',type:'gale',stars:2,body:'round',ears:'bunny',spd:9,move:'Feather Dart',wings:true},
+  {id:'stormfinch',name:'Stormfinch',type:'gale',stars:4,body:'tall',ears:'tuft',spd:11,move:'Storm Swoop',wings:true},
   {id:'celestara',name:'Celestara',type:'frost',stars:6,body:'tall',ears:'horns',spd:10,move:'Nova Crown',boss:true},
   {id:'pyromane',name:'Pyromane',type:'blaze',stars:6,body:'wide',ears:'horns',spd:9,move:'Inferno Mane',boss:true},
   {id:'abyssion',name:'Abyssion',type:'tide',stars:6,body:'tall',ears:'fins',spd:8,move:'Abyss Surge',boss:true},
@@ -319,7 +342,11 @@ const randBoss=()=>Math.floor(Math.random()*BOSSES.length);
 const BOSS_UNLOCK=5, BOSS_PENALTY=0;
 // Base catch chance by star grade: the better the Glint, the harder the catch.
 const CATCH_BASE={1:.7,2:.6,3:.5,4:.38,5:.25,6:.15};
-const stats=c=>({hp:40+c.stars*14,atk:10+c.stars*4,spd:c.spd+c.stars});
+// Levels: wild Glints are Lv 5; caught Glints start at Lv 1 and level up with coins.
+const WILD_LV=5,MAX_LV=30;
+const lvMul=lv=>1+(lv-1)*0.06;
+const lvCost=lv=>15+lv*10;
+const stats=(c,lv=1)=>({hp:Math.round((40+c.stars*14)*lvMul(lv)),atk:Math.round((10+c.stars*4)*lvMul(lv)),spd:c.spd+c.stars,lv});
 const starStr=n=>'★'.repeat(n);
 const chip=t=>`<span class="chip" style="background:${TYPES[t].m}">${TYPES[t].name}</span>`;
 
@@ -381,6 +408,9 @@ const KEY='glint-arena-v1';
 let save={coll:{embertot:1,puddlop:1,sproutle:1},team:['embertot','puddlop','sproutle'],wins:0,caught:0};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.coll&&Array.isArray(s.team)&&s.team.length)save=s;}catch(e){}
 if(typeof save.gold!=='number')save.gold=1;
+if(!save.lv)save.lv={};
+if(typeof save.coins!=='number')save.coins=100;
+const lvOf=id=>save.lv[id]||1;
 if(!save.boss)save.boss={idx:0,need:BOSS_UNLOCK,prog:Math.min(save.wins||0,BOSS_UNLOCK),fails:0};
 // One-time boss switch: rotate to the next boss and lock it until new wins are earned.
 if(!save.bossSwitch1){
@@ -442,7 +472,7 @@ screens.home=()=>{
   app.innerHTML=`<div class="screen home">
     <div class="logo" aria-label="Glint Arena"><span>GLINT</span><span>ARENA</span></div>
     <p class="tag">Battle wild Glints, mash the button to power up your attacks, and time your Star Capsule throw to catch them.</p>
-    <div class="teamrow">${save.team.map(id=>`<figure>${art(byId[id])}<figcaption>${byId[id].name}</figcaption></figure>`).join('')}</div>
+    <div class="teamrow">${save.team.map(id=>`<figure>${art(byId[id])}<figcaption>${byId[id].name}</figcaption><small>Lv ${lvOf(id)}</small></figure>`).join('')}</div>
     <div class="homeplay">
       <button class="bigbtn live" id="big" aria-label="Battle">BATTLE</button>
       <button class="freebox ${ready?'ready':''}" id="freebox" ${ready?'':'disabled'}>
@@ -456,9 +486,10 @@ screens.home=()=>{
       <li><b>Speed roulette</b>Stop the marker in the green zone to strike first.</li>
       <li><b>Mash</b>Every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.</li>
       <li><b>Guard</b>Press when the red ring meets the green ring.</li>
-      <li><b>Catch</b>Stop the star wheel. A purple star always catches. Black helps most after that, then blue, then red. Save Gold Capsules for high-star Glints.</li>
+      <li><b>Level up</b>Wild Glints are Lv 5. Caught Glints start at Lv 1. Spend coins from battles to level them up.</li>
+      <li><b>Catch</b>Stop the star wheel. A purple star always catches. Black is hard to escape from. Blue helps a little, and red gives no bonus. Save Gold Capsules for high-star Glints.</li>
     </ol>
-    <p class="keys">Space or Enter works as the big button. Wins: ${save.wins} · Catches: ${save.caught} · Gold Capsules: ${save.gold}<br>Next boss: ${curBoss().name} ${starStr(6)} · ${bossLeft()?`${bossLeft()} more win${bossLeft()===1?'':'s'} to unlock`:'ready to battle!'}</p>
+    <p class="keys">Space or Enter works as the big button. Coins: ${save.coins} · Wins: ${save.wins} · Catches: ${save.caught} · Gold Capsules: ${save.gold}<br>Next boss: ${curBoss().name} ${starStr(6)} · ${bossLeft()?`${bossLeft()} more win${bossLeft()===1?'':'s'} to unlock`:'ready to battle!'}</p>
   </div>`;
   pressHandler=()=>{sfx.tap();go('choose')};
   $('#dexbtn').onclick=()=>go('dex');
@@ -527,12 +558,19 @@ screens.dex=()=>{
   const render=()=>{
     app.innerHTML=`<div class="screen">
       <div class="head"><button class="ghost" id="back">← Home</button><h2>Collection</h2><span class="stars" style="font-family:var(--display)">Team ${save.team.length}/3</span></div>
-      <p class="hint">Tap a caught Glint to add it to your team or take it out. A team holds up to 3.</p>
-      <div class="dex">${DEX_SORTED.map(c=>{const has=save.coll[c.id],inT=save.team.includes(c.id),xp='';
-        return `<button class="dcard ${has?'':'unk'} ${inT?'inteam':''}" data-id="${c.id}" ${has?'':'disabled'}>${inT?'<span class="tm">TEAM</span>':''}${has?`<span class="cnt">×${has}</span>`:''}<div class="art">${art(c)}</div><b>${has?c.name:'???'}</b><span class="stars">${starStr(c.stars)}</span>${has?chip(c.type):''}${xp}</button>`}).join('')}</div>
+      <p class="hint">Tap a caught Glint to add it to your team or take it out. A team holds up to 3. Spend coins to level up: you have <b style="color:var(--gold)">${save.coins} coins</b>.</p>
+      <div class="dex">${DEX_SORTED.map(c=>{const has=save.coll[c.id],inT=save.team.includes(c.id),lv=lvOf(c.id),cost=lvCost(lv);
+        const up=!has?'':lv>=MAX_LV?'<span class="lvmax">Lv '+lv+' · MAX</span>':`<button class="lvup" data-id="${c.id}" ${save.coins<cost?'disabled':''}>Lv ${lv} → ${lv+1} · ${cost} coins</button>`;
+        return `<div class="dcard ${has?'':'unk'} ${inT?'inteam':''}"><button class="dmain" data-id="${c.id}" ${has?'':'disabled'}>${inT?'<span class="tm">TEAM</span>':''}${has?`<span class="cnt">×${has}</span>`:''}<div class="art">${art(c)}</div><b>${has?c.name:'???'}</b><span class="stars">${starStr(c.stars)}</span>${has?chip(c.type):''}</button>${up}</div>`}).join('')}</div>
     </div>`;
     $('#back').onclick=()=>go('home');
-    app.querySelectorAll('.dcard:not(.unk)').forEach(b=>b.onclick=()=>{
+    app.querySelectorAll('.lvup').forEach(b=>b.onclick=()=>{
+      const id=b.dataset.id,lv=lvOf(id),cost=lvCost(lv);
+      if(save.coins<cost||lv>=MAX_LV)return;
+      save.coins-=cost;save.lv[id]=lv+1;sfx.good();persist();
+      const y=app.querySelector('.dex').scrollTop;render();app.querySelector('.dex').scrollTop=y;
+    });
+    app.querySelectorAll('.dmain:not([disabled])').forEach(b=>b.onclick=()=>{
       const id=b.dataset.id,i=save.team.indexOf(id);
       if(i>=0){if(save.team.length>1)save.team.splice(i,1)}
       else{if(save.team.length>=3)save.team.shift();save.team.push(id)}
@@ -550,15 +588,15 @@ function battle(list,mode){
 }
 screens.battleView=(list,mode)=>{
   // 3 v 3 squads; a boss fights alone with much more HP and two attacks per round.
-  const hpMul={squad:1.4,boss:5}[mode];
+  const hpMul={squad:1.1,boss:4}[mode];
   B={mode,
-     wilds:list.map(wd=>{const s=stats(wd),max=Math.round(s.hp*hpMul);return {...wd,...s,atk:mode==='boss'?Math.round(s.atk*1.1):s.atk,hp:max,max}}),
-     team:save.team.map(id=>{const c=byId[id],s=stats(c);return {...c,...s,max:s.hp}}),
+     wilds:list.map(wd=>{const s=stats(wd,WILD_LV),max=Math.round(s.hp*hpMul);return {...wd,...s,atk:mode==='boss'?Math.round(s.atk*1.1):s.atk,hp:max,max}}),
+     team:save.team.map(id=>{const c=byId[id],s=stats(c,lvOf(id));return {...c,...s,max:s.hp}}),
      tgt:0,star:0};
   const multi=B.wilds.length>1;
   app.innerHTML=`<div class="screen">
     <div class="arena ${multi?'multi':''} ${mode==='boss'?'boss':''}" id="arena">
-      <div class="plates">${B.wilds.map((w,i)=>`<div class="plate"><span class="nm">${w.name}</span><span class="stars">${starStr(w.stars)}</span>${chip(w.type)}
+      <div class="plates">${B.wilds.map((w,i)=>`<div class="plate"><span class="nm">${w.name}</span><span class="lvtag">Lv ${w.lv}</span><span class="stars">${starStr(w.stars)}</span>${chip(w.type)}
         <div class="hpw"><div class="hpbar"><i id="whp${i}"></i></div><div class="hpnum" id="whpn${i}"></div></div></div>`).join('')}</div>
       <button class="run" id="run">Run</button>
       <div class="floor"></div>
@@ -567,7 +605,7 @@ screens.battleView=(list,mode)=>{
       <div class="fxl" id="fx"></div>
     </div>
     <div class="team" id="team">${B.team.map((c,i)=>`<div class="card" id="c${i}" data-i="${i}">
-      <div class="top"><div class="art" id="ca${i}">${art(c)}</div><div class="meta"><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${chip(c.type)}</div></div>
+      <div class="top"><div class="art" id="ca${i}">${art(c)}</div><div class="meta"><b>${c.name}</b><span class="stars">${starStr(c.stars)} <span class="lvtag">Lv ${c.lv}</span></span>${chip(c.type)}</div></div>
       <div class="hpbar"><i id="hp${i}"></i></div><div class="hpnum" id="hpn${i}"></div>${effTag(c)}</div>`).join('')}</div>
     <div class="deck" id="deck">
       <div class="info"><div class="msg" id="msg" aria-live="polite"></div>
@@ -756,7 +794,7 @@ const WHEEL=['red','black','red','blue','black','red','purple','black','red','bl
 const STARS={
   red:{c:'#ff3b3b',name:'Red star',bonus:0},
   blue:{c:'#2f7bff',name:'Blue star',bonus:.08},
-  black:{c:'#16161d',name:'Black star',bonus:.2},
+  black:{c:'#16161d',name:'Black star',bonus:.2,floor:.85},
   purple:{c:'#9b4dff',name:'Purple star',bonus:1,sure:true}
 };
 function starPts(cx,cy,R,r){const p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;p.push((cx+Math.cos(a)*q).toFixed(1)+','+(cy+Math.sin(a)*q).toFixed(1))}return p.join(' ')}
@@ -820,7 +858,7 @@ async function catchPhase(){
           +`<button class="ghost skip" id="skipc">Skip catching</button>`;
         const gt=$('#gt');if(gt)gt.onclick=()=>{useGold=!useGold;sfx.tap();drawToggle();say()};
         $('#skipc').onclick=()=>{sfx.tap();if(B.onSkip)B.onSkip()}};
-      const say=()=>msg(`Catch <b>${w.name}</b>! Press <b>STOP</b> to spin the star wheel. <span style="color:#b98aff">Purple</span> always catches! Then black, <span style="color:#6aa4ff">blue</span> and <span style="color:#ff6b6b">red</span>.${useGold?' <b style="color:var(--gold)">Gold Capsule ready!</b>':save.gold>0?' Tap Gold Capsule to use one.':''}`);
+      const say=()=>msg(`Catch <b>${w.name}</b>! Press <b>STOP</b> to spin the star wheel. <span style="color:#b98aff">Purple</span> always catches! Black is hard to escape. <span style="color:#6aa4ff">Blue</span> helps a little, <span style="color:#ff6b6b">red</span> not at all.${useGold?' <b style="color:var(--gold)">Gold Capsule ready!</b>':save.gold>0?' Tap Gold Capsule to use one.':''}`);
       drawToggle();say();
       const q=await starWheel();
       cx.innerHTML='';
@@ -828,8 +866,8 @@ async function catchPhase(){
       throws--;
       const gold=useGold&&!STARS[q].sure;if(gold){save.gold--;persist()}
       const bonus=STARS[q].bonus+(gold?.25:0);
-      const chance=STARS[q].sure?1:Math.max(.05,Math.min(.9,CATCH_BASE[w.stars]+bonus));
-      msg(`<b style="color:${q==='black'?'#fff':STARS[q].c}">${STARS[q].name}!</b> ${STARS[q].sure?`Guaranteed catch!${useGold?' Your Gold Capsule is saved.':''}`:STARS[q].bonus?`Catch chance +${Math.round(STARS[q].bonus*100)}%.`:'No bonus this time.'}`+(gold?' <b style="color:var(--gold)">Gold Capsule!</b>':'')+' Throw!');
+      const chance=STARS[q].sure?1:Math.max(STARS[q].floor||.05,Math.min(.9,CATCH_BASE[w.stars]+bonus));
+      msg(`<b style="color:${q==='black'?'#fff':STARS[q].c}">${STARS[q].name}!</b> ${STARS[q].floor?'Hard to escape: at least '+Math.round(STARS[q].floor*100)+'% catch chance!':STARS[q].sure?`Guaranteed catch!${useGold?' Your Gold Capsule is saved.':''}`:STARS[q].bonus?`Catch chance +${Math.round(STARS[q].bonus*100)}%.`:'No bonus this time.'}`+(gold?' <b style="color:var(--gold)">Gold Capsule!</b>':'')+' Throw!');
       const ar=arena.getBoundingClientRect(),wr=wild.getBoundingClientRect();
       const x=wr.left-ar.left+wr.width/2,y=wr.top-ar.top+wr.height*.6;
       const capEl=document.createElement('div');capEl.className='capsule';capEl.innerHTML=cap(gold,STARS[q].c);capEl.style.left=x+'px';capEl.style.top=y+'px';
@@ -853,7 +891,7 @@ async function catchPhase(){
         save.coll[w.id]=(save.coll[w.id]||0)+1;save.caught++;
         if(isNew&&save.team.length<3)save.team.push(w.id);
         persist();
-        lines.push(`<b style="color:var(--gold)">Caught ${w.name}!</b> ${isNew?'New'+(save.team.includes(w.id)?', added to your team.':' to your collection.'):'Now ×'+save.coll[w.id]+'.'}`);
+        lines.push(`<b style="color:var(--gold)">Caught ${w.name}!</b> ${isNew?'It joins at Lv 1'+(save.team.includes(w.id)?' and is added to your team.':'.'):'Now ×'+save.coll[w.id]+' (your Lv '+lvOf(w.id)+' stays).'}`);
         msg(lines[lines.length-1]);
         await sleep(wi<B.wilds.length-1?1200:300);
       }else{
@@ -896,13 +934,15 @@ async function lost(){
   await sleep(1100);
   await Promise.all(aliveW().map(i=>anim($('#wildIn'+i),[{transform:'translateX(0)',opacity:1},{transform:'translateX(160%)',opacity:0}],600,'ease-in')));
   const left=aliveW().map(i=>B.wilds[i]);
-  results(`${left.map(w=>`<b>${w.name}</b>`).join(' and ')} got away. Try a team with a type advantage, and land those perfect guards.`,false);
+  results(`${names(left)} got away. Try a team with a type advantage, and land those perfect guards.`,false);
 }
 
 function results(text,won){
   pressHandler=null;keyHandler=null;
   if(B.done)return;B.done=true;
   save.freeReady=true;
+  const coins=won?(B.mode==='boss'?120:20+5*B.wilds.reduce((n,w)=>n+w.stars,0)):10;
+  save.coins+=coins;
   if(won){
     save.wins++;
     if(B.wilds.some(w=>w.stars>=4)){save.gold++;text+=' <b style="color:var(--gold)">+1 Gold Capsule!</b>'}
@@ -919,7 +959,7 @@ function results(text,won){
     if(bossLeft()===0&&save.boss.prog===save.boss.need)text+=` <b style="color:var(--pink)">Boss ${curBoss().name} is unlocked!</b>`;
   }
   persist();
-  text+=' <span style="color:var(--gold)">The Free Box has refilled!</span>';
+  text+=` <b style="color:var(--gold)">+${coins} coins</b> (you have ${save.coins}). Level up your Glints in Team &amp; Collection. <span style="color:var(--gold)">The Free Box has refilled!</span>`;
   const d=$('#deck');if(!d)return;
   // After losing a normal battle, the big button replays the same squad.
   const retry=!won&&B.mode!=='boss',squad=B.wilds.map(w=>byId[w.id]),mode=B.mode;
