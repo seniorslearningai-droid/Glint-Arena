@@ -382,7 +382,7 @@ const BOSS_UNLOCK=5, BOSS_PENALTY=0;
 // Base catch chance by star grade: the better the Glint, the harder the catch.
 const CATCH_BASE={1:.7,2:.6,3:.5,4:.38,5:.25,6:.15};
 // Levels: wild Glints are Lv 5; caught Glints start at Lv 1 and level up with coins.
-const WILD_LV=5,MAX_LV=30;
+const WILD_LV=5,MAX_LV=10;
 const lvMul=lv=>1+(lv-1)*0.06;
 // Level-up cost grows with level, and better (higher-star) Glints cost more.
 const STAR_COST={1:1,2:1.3,3:1.7,4:2.2,5:2.8,6:3.5};
@@ -548,6 +548,11 @@ try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.coll&&Array.is
 if(typeof save.gold!=='number')save.gold=1;
 if(!save.lv)save.lv={};
 if(typeof save.coins!=='number')save.coins=100;
+// Free Boxes stack: every battle adds one, and unclaimed ones are kept.
+if(typeof save.freeBoxes!=='number')save.freeBoxes=save.freeReady===false?0:1;
+delete save.freeReady;
+// Levels above the max (from older saves) are brought down to it.
+for(const k in save.lv)if(save.lv[k]>MAX_LV)save.lv[k]=MAX_LV;
 const lvOf=id=>save.lv[id]||1;
 if(!save.boss)save.boss={idx:0,need:BOSS_UNLOCK,prog:Math.min(save.wins||0,BOSS_UNLOCK),fails:0};
 // One-time boss switch: rotate to the next boss and lock it until new wins are earned.
@@ -612,7 +617,7 @@ app.addEventListener('pointerdown',e=>{if(e.target.closest('#big')){e.preventDef
 const screens={};
 
 screens.home=()=>{
-  const n=Object.keys(save.coll).length,ready=save.freeReady!==false;
+  const n=Object.keys(save.coll).length,ready=save.freeBoxes>0;
   app.innerHTML=`<div class="screen home">
     <div class="logo" aria-label="Glint Arena"><span>GLINT</span><span>ARENA</span></div>
     <p class="tag">Battle wild Glints, mash the button to power up your attacks, and time your Star Capsule throw to catch them.</p>
@@ -621,8 +626,8 @@ screens.home=()=>{
       <button class="bigbtn live" id="big" aria-label="Battle">BATTLE</button>
       <button class="freebox ${ready?'ready':''}" id="freebox" ${ready?'':'disabled'}>
         <span class="fb-lid"></span>
-        <span class="fb-title">FREE BOX</span>
-        <span class="fb-sub">${ready?'Tap for a free card!<br><span class="stars">★★–★★★</span> · rare <span class="stars">★★★★★</span> or <span class="stars">★★★★★★</span>':'Refills after your next battle'}</span>
+        <span class="fb-title">FREE BOX${save.freeBoxes>1?" ×"+save.freeBoxes:""}</span>
+        <span class="fb-sub">${ready?'Tap for a free card!<br><span class="stars">★★–★★★</span> · rare <span class="stars">★★★★★</span> or <span class="stars">★★★★★★</span>':'Battle to earn another'}</span>
       </button>
     </div>
     <button class="ghost" id="dexbtn">Team &amp; Collection · ${n}/${DEX.length} caught</button>
@@ -642,7 +647,7 @@ screens.home=()=>{
 
 // Free Box: one free card per battle. Mostly 2-3 stars, occasionally a 5 star.
 function openFreeBox(){
-  if(save.freeReady===false)return;
+  if(save.freeBoxes<=0)return;
   const roll=Math.random();
   // 2% for a 6-star (boss) card, 8% for 5-star, then 3-star and 2-star.
   const tier=roll<.02?6:roll<.1?5:roll<.5?3:2;
@@ -652,7 +657,7 @@ function openFreeBox(){
   save.coll[c.id]=(save.coll[c.id]||0)+1;
   if(isNew&&save.team.length<3)save.team.push(c.id);
   const gotGold=Math.random()<.3;if(gotGold)save.gold++;
-  save.freeReady=false;persist();
+  save.freeBoxes--;persist();
   const ov=document.createElement('div');ov.className='reveal';
   ov.innerHTML=`<div class="rcard ${tier>=5?'gold':''}">
     <div class="rflip">
@@ -1137,7 +1142,7 @@ async function lost(){
 function results(text,won){
   pressHandler=null;keyHandler=null;
   if(B.done)return;B.done=true;
-  save.freeReady=true;
+  save.freeBoxes++;
   const coins=won?(B.mode==='boss'?120:20+5*B.wilds.reduce((n,w)=>n+w.stars,0)):10;
   save.coins+=coins;
   if(won){
@@ -1156,7 +1161,7 @@ function results(text,won){
     if(bossLeft()===0&&save.boss.prog===save.boss.need)text+=` <b style="color:var(--pink)">Boss ${curBoss().name} is unlocked!</b>`;
   }
   persist();
-  text+=` <b style="color:var(--gold)">+${coins} coins</b> (you have ${save.coins}). Level up your Glints in Team &amp; Collection. <span style="color:var(--gold)">The Free Box has refilled!</span>`;
+  text+=` <b style="color:var(--gold)">+${coins} coins</b> (you have ${save.coins}). Level up your Glints in Team &amp; Collection. <span style="color:var(--gold)">+1 Free Box (you have ${save.freeBoxes}).</span>`;
   const d=$('#deck');if(!d)return;
   // After losing a normal battle, the big button replays the same squad.
   const retry=!won&&B.mode!=='boss',squad=B.wilds.map(w=>byId[w.id]),mode=B.mode;
