@@ -16,6 +16,7 @@ All the creatures, names and art in this game are original.
 - **Try again:** after losing a battle, replay the same squad.
 - **Free Box:** every battle adds one Free Box, and unopened ones are saved up. Each one opens for a free 2★–3★ card, with a rare 5★ (8%) and a super-rare 6★ boss card (2%).
 - **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then a new boss is picked at random, with every boss equally likely.
+- **Trade with family:** pick a player name (no password), then offer one of your Glints for one of theirs. They can accept or say no thanks. Your Glint is set aside while you wait, and comes back if they say no or you cancel. You always keep at least 3 different Glints, so your team stays full.
 
 Space or Enter works as the big button.
 
@@ -30,3 +31,17 @@ node server.js
 Then go to http://localhost:8792.
 
 Your progress is saved in the browser you play in.
+
+## Trading setup
+
+Trading uses a free [Firebase](https://firebase.google.com/) Firestore database (project `glint-arena`, on the no-cost Spark plan). It's already set up. These steps are only needed to move trading to a new Firebase project. No credit card is needed.
+
+1. Go to the [Firebase console](https://console.firebase.google.com/) and create a project. Google Analytics isn't needed.
+2. In the project, click the **Web** (`</>`) button to add a web app. Copy the `firebaseConfig` settings it shows.
+3. Open **Build → Firestore Database**, click **Create database**, pick a location near you, and start in **production mode**.
+4. In Firestore, open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules), and click **Publish**.
+5. In `index.html`, find `const FIREBASE_CONFIG` and replace its settings with the ones from step 2. (Set it to `null` to switch trading off.)
+
+The web settings are safe to put in the game: they only say which database to use. The rules decide what players can do.
+
+There are no passwords, so anyone who has the game's link can trade. Share it only with family.

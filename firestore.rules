@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Firestore security rules for Glint Arena family trading.
+// There are no passwords, so anyone who has the game can trade. Share the game link only with family.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Each player's name and the Glints they have (so family can choose what to ask for).
+    match /players/{key} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['name', 'coll', 'updated'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 16
+        && request.resource.data.coll is map
+        && request.resource.data.coll.size() <= 100;
+    }
+
+    // Trade offers. They can't be deleted, and the players and Glints in an offer can't be changed after it's sent.
+    match /trades/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'give', 'get', 'status', 'fromDone', 'created', 'updated'])
+        && request.resource.data.from is string
+        && request.resource.data.to is string
+        && request.resource.data.from != request.resource.data.to
+        && request.resource.data.give is string
+        && request.resource.data.get is string
+        && request.resource.data.status == 'open'
+        && request.resource.data.fromDone == false;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'fromDone', 'updated'])
+        && (
+          // Answer an open offer: accept it, decline it, or (the sender) cancel it.
+          (resource.data.status == 'open'
+            && request.resource.data.status in ['accepted', 'declined', 'cancelled'])
+          ||
+          // The sender collects the answer, once.
+          (resource.data.status != 'open'
+            && resource.data.fromDone == false
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.fromDone == true)
+        );
+    }
+
+    // Nothing else can be read or written.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

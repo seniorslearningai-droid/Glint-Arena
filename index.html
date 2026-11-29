@@ -262,6 +262,45 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .gcard .new{font-size:10px;font-weight:900;color:#fff;background:var(--pink);border-radius:6px;padding:0 5px}
 @keyframes cardin{from{transform:perspective(500px) rotateY(90deg) translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .shopmsg{margin:0;color:#7a4a66;font-size:15px;font-weight:800;max-width:46ch}
+
+/* ---------- Trade ---------- */
+.homebtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.ghost:disabled{opacity:.5;cursor:default}
+.ghost:disabled:hover{border-color:var(--line)}
+.ghost.tiny{padding:2px 10px;font-size:12px;margin-left:6px}
+.linkbtn{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;font-weight:800}
+.linkbtn:disabled{color:var(--muted);cursor:default;text-decoration:none}
+.trade{gap:12px}
+.trade h3{font-size:15px;color:var(--gold)}
+.you{font-size:13px;color:var(--muted)}
+.tsec{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.tname{align-items:center;text-align:center}
+.tmsg{border-radius:12px;padding:10px 12px;font-weight:800;background:var(--panel2);border:2px solid var(--gold-d)}
+.tmsg.bad{border-color:var(--bad)}
+.toffer{display:grid;grid-template-columns:auto auto auto 1fr;gap:10px;align-items:center;background:var(--panel2);border-radius:14px;padding:8px 10px}
+.tside{display:flex;flex-direction:column;align-items:center;width:84px;text-align:center;font-size:12px;gap:1px}
+.tside .art{width:56px}
+.tside small{color:var(--muted);font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.tarrow{font-size:22px;color:var(--gold)}
+.tinfo{display:flex;flex-direction:column;gap:6px;font-size:14px;min-width:0}
+.tbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
+.tinfo .tbtns{justify-content:flex-start}
+.tpeople{display:flex;gap:8px;flex-wrap:wrap}
+.tstep{font-weight:900;font-size:14px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.tg{position:relative;background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px}
+.tg .art{width:56px}
+.tg:hover{border-color:var(--gold-d)}
+.tg.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,201,60,.35);background:#2a3a5c}
+.tg:disabled{opacity:.35;filter:grayscale(.8);cursor:default}
+.tg:disabled:hover{border-color:var(--line)}
+.tg .cnt{position:absolute;top:4px;right:6px;font-size:10px;color:var(--muted);font-weight:900}
+.tg .nw{position:absolute;top:4px;left:4px;font-size:9px;font-weight:900;background:var(--pink);color:#fff;border-radius:6px;padding:0 4px}
+.tsend{align-self:center;font-size:15px;padding:10px 18px}
+input.tin{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#0a1120;color:var(--fg);user-select:text;-webkit-user-select:text;width:min(320px,100%);text-align:center}
+input.tin:focus{outline:3px solid var(--gold);outline-offset:2px}
+.terr{color:var(--bad);margin:0;font-weight:800;min-height:1em}
+@media (max-width:520px){.toffer{grid-template-columns:auto auto auto;justify-content:center}.tinfo{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.room{animation:none}.mscreen{animation:none}}
 @media (max-width:520px){
   .picks{grid-template-columns:1fr}
@@ -601,15 +640,17 @@ const sfx={
 // ---------------- Helpers ----------------
 const app=document.getElementById('app');
 const $=s=>app.querySelector(s);
-let token=0,pressHandler=null,keyHandler=null;
+let token=0,pressHandler=null,keyHandler=null,leave=null;
 const CANCEL='cancel';
 const sleep=ms=>{const t=token;return new Promise((r,j)=>setTimeout(()=>t===token?r():j(CANCEL),ms))};
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const reanim=(el,cls)=>{if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)};
-function go(screen,...a){token++;pressHandler=null;keyHandler=null;screens[screen](...a)}
+// `leave` lets a screen clean up (for example stop listening for trades) when another screen opens.
+function go(screen,...a){token++;pressHandler=null;keyHandler=null;if(leave){const f=leave;leave=null;try{f()}catch(e){}}screens[screen](...a)}
 
 function press(){const b=document.getElementById('big');if(b){b.classList.add('down');setTimeout(()=>b.classList.remove('down'),70)}if(pressHandler)pressHandler()}
 document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return; // let players type (spaces included) in text boxes
   if(e.key===' '||e.key==='Enter'){ if(e.target.tagName==='BUTTON'&&e.target.id!=='big'&&e.key==='Enter')return; e.preventDefault(); if(!e.repeat)press(); return;}
   if(keyHandler)keyHandler(e);
 });
@@ -632,7 +673,7 @@ screens.home=()=>{
         <span class="fb-sub">${ready?'Tap for a free card!<br><span class="stars">★★–★★★</span> · rare <span class="stars">★★★★★</span> or <span class="stars">★★★★★★</span>':'Battle to earn another'}</span>
       </button>
     </div>
-    <button class="ghost" id="dexbtn">Team &amp; Collection · ${n}/${DEX.length} caught</button>
+    <div class="homebtns"><button class="ghost" id="dexbtn">Team &amp; Collection · ${n}/${DEX.length} caught</button><button class="ghost" id="tradebtn">Trade with family</button></div>
     <ol class="how">
       <li><b>Speed roulette</b>Stop the marker in the green zone to strike first.</li>
       <li><b>Mash</b>Every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.</li>
@@ -644,7 +685,10 @@ screens.home=()=>{
   </div>`;
   pressHandler=()=>{sfx.tap();go('choose')};
   $('#dexbtn').onclick=()=>go('dex');
+  $('#tradebtn').onclick=()=>go('trade');
   $('#freebox').onclick=openFreeBox;
+  // Show how many trade offers or answers are waiting.
+  if(FIREBASE_CONFIG&&save.player){const t0=token;tradeNews().then(k=>{const b=$('#tradebtn');if(k&&t0===token&&b)b.innerHTML=`Trade with family · <b style="color:var(--gold)">${k} new</b>`}).catch(()=>{})}
 };
 
 // Free Box: one free card per battle. Mostly 2-3 stars, occasionally a 5 star.
@@ -1173,6 +1217,306 @@ function results(text,won){
   $('#dexb').onclick=()=>go('dex');$('#homeb').onclick=()=>go('home');
   if(retry)$('#newb').onclick=()=>go('choose');
   pressHandler=retry?()=>{sfx.tap();battle(squad,mode)}:()=>{sfx.tap();go('choose')};
+}
+
+// ---------------- Trading ----------------
+// Family trading uses a free Firebase Firestore database. There are no passwords: each player just picks a name.
+// These are the web settings of the game's Firebase project. They're public by design: firestore.rules decides what players can do.
+// Set this to null to switch trading off (the Trade screen then says trading isn't set up). Setup steps are in README.md.
+const FIREBASE_CONFIG={
+  apiKey:'AIzaSyDGwh8kyxqp8hbR185EbafFW1xCedg4IDg',
+  authDomain:'glint-arena.firebaseapp.com',
+  projectId:'glint-arena',
+  storageBucket:'glint-arena.firebasestorage.app',
+  messagingSenderId:'533637628046',
+  appId:'1:533637628046:web:b242379e0356782ba009df'
+};
+const FB_BASE='https://www.gstatic.com/firebasejs/12.19.0/';
+let fbP=null;
+// Load Firebase only when trading is used, so the rest of the game works without it.
+function fb(){
+  if(!FIREBASE_CONFIG)return Promise.reject(new Error('Trading is not set up yet.'));
+  return fbP||(fbP=Promise.all([import(FB_BASE+'firebase-app.js'),import(FB_BASE+'firebase-firestore.js')])
+    .then(([A,F])=>({F,db:F.getFirestore(A.initializeApp(FIREBASE_CONFIG))}))
+    .catch(e=>{fbP=null;throw e}));
+}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cleanName=s=>String(s||'').trim().replace(/\s+/g,' ');
+const okName=s=>/^[\p{L}\p{N}][\p{L}\p{N} '\-]{0,15}$/u.test(s);
+const nameKey=s=>cleanName(s).toLowerCase().replace(/ /g,'_');
+// Your team always has 3 Glints, so a trade must leave you at least 3 different kinds.
+const kindsAfter=(give,get)=>{
+  const c={...save.coll};
+  if(give&&c[give]&&--c[give]<=0)delete c[give];
+  if(get)c[get]=(c[get]||0)+1;
+  return Object.keys(c).filter(id=>byId[id]&&c[id]>0).length;
+};
+const ms=t=>t&&t.toMillis?t.toMillis():0;
+// A message meant for the player (other errors show a general "could not connect" message).
+const oops=m=>Object.assign(new Error(m),{friendly:true});
+
+// Remove one Glint of this kind. Giving away your last one takes it off your team, and another Glint fills the spot.
+function giveGlint(id){
+  if(!save.coll[id])return false;
+  if(--save.coll[id]<=0){
+    delete save.coll[id];
+    save.team=save.team.filter(x=>x!==id);
+    fillTeam();
+  }
+  return true;
+}
+// Add a Glint the same way a catch does: a new kind joins your team if there's room, a duplicate adds to the count.
+function getGlint(id){
+  const isNew=!save.coll[id];
+  save.coll[id]=(save.coll[id]||0)+1;
+  if(isNew&&save.team.length<3)save.team.push(id);
+  fillTeam();
+  return isNew;
+}
+
+// Share your name and which Glints you have, so family can choose what to ask for.
+async function tradeShare(){
+  const {F,db}=await fb();
+  await F.setDoc(F.doc(db,'players',save.player.key),{name:save.player.name,coll:save.coll,updated:F.serverTimestamp()});
+}
+async function tradePlayers(){
+  const {F,db}=await fb(),s=await F.getDocs(F.collection(db,'players'));
+  return s.docs.map(d=>{
+    const p=d.data()||{},coll={};
+    if(p.coll&&typeof p.coll==='object')for(const [k,v] of Object.entries(p.coll))if(byId[k]&&v>0)coll[k]=v;
+    return {key:d.id,name:cleanName(p.name),coll};
+  }).filter(p=>p.key!==save.player.key&&p.name).sort((a,b)=>a.name.localeCompare(b.name));
+}
+const tradeRows=s=>s.docs.map(d=>({id:d.id,...d.data()})).filter(t=>byId[t.give]&&byId[t.get]).sort((a,b)=>ms(b.created)-ms(a.created));
+// "inc": offers sent to you that need an answer. "mine": your offers that are waiting or have just been answered.
+async function tradeQueries(){
+  const {F,db}=await fb(),tc=F.collection(db,'trades'),k=save.player.key;
+  return {F,inc:F.query(tc,F.where('to','==',k),F.where('status','==','open')),mine:F.query(tc,F.where('from','==',k),F.where('fromDone','==',false))};
+}
+async function tradeNews(){
+  const {F,inc,mine}=await tradeQueries();
+  const [a,b]=await Promise.all([F.getDocs(inc),F.getDocs(mine)]);
+  return tradeRows(a).length+tradeRows(b).filter(t=>t.status!=='open').length;
+}
+// Answer an offer. This only works while it is still open, so an offer can't be answered twice.
+async function setTradeStatus(t,status,extra={}){
+  const {F,db}=await fb(),ref=F.doc(db,'trades',t.id);
+  await F.runTransaction(db,async tx=>{
+    const s=await tx.get(ref);
+    if(!s.exists()||s.data().status!=='open')throw oops('That offer has already been answered.');
+    tx.update(ref,{status,...extra,updated:F.serverTimestamp()});
+  });
+}
+// The sender collects an answered offer. Returns false if it was already collected (for example on another device).
+async function claimTrade(t){
+  const {F,db}=await fb(),ref=F.doc(db,'trades',t.id);
+  return F.runTransaction(db,async tx=>{
+    const s=await tx.get(ref),d=s.exists()?s.data():null;
+    if(!d||d.status==='open'||d.fromDone)return false;
+    tx.update(ref,{fromDone:true,updated:F.serverTimestamp()});
+    return true;
+  });
+}
+
+// Show a traded Glint on a flip card. Cards queue up if several trades finish at once.
+let revealQ=Promise.resolve();
+function tradeReveal(id,title,line){
+  revealQ=revealQ.then(()=>new Promise(done=>{
+    const c=byId[id],ov=document.createElement('div');ov.className='reveal';
+    ov.innerHTML=`<div class="rcard ${c.stars>=5?'gold':''}"><div class="rflip">
+      <div class="rback">${cap(false)}<span>TRADE</span></div>
+      <div class="rfront"><div class="art">${art(c)}</div><h3>${c.name}</h3><div class="stars">${starStr(c.stars)}</div>${chip(c.type)}
+        <p><b style="color:var(--gold)">${title}</b><br>${line}</p><button class="ghost primary">Nice!</button></div></div></div>`;
+    document.body.appendChild(ov);
+    tone(300,.5,'triangle',.05,0,700);
+    setTimeout(()=>{ov.querySelector('.rflip').classList.add('open');sfx.good()},600);
+    const close=()=>{ov.remove();if(pressHandler===close)pressHandler=null;done()};
+    ov.querySelector('button').onclick=close;pressHandler=close;
+  }));
+}
+
+screens.trade=()=>{
+  const back=()=>{$('#back').onclick=()=>go('home')};
+  if(!FIREBASE_CONFIG){
+    app.innerHTML=`<div class="screen scroll trade"><div class="head"><button class="ghost" id="back">← Home</button><h2>Trade</h2></div>
+      <section class="tsec"><h3>Trading isn't switched on yet</h3><p class="hint">Trading uses a free Firebase database that needs to be set up once. The steps are in the game's README.</p></section></div>`;
+    return back();
+  }
+  if(!save.player)return tradeName();
+  const me=save.player,t0=token,claiming=new Set();
+  const st={inc:[],mine:[],players:null,with:null,give:null,get:null,busy:false,msg:'',bad:false,loading:true};
+  const say=(m,bad=false)=>{st.msg=m;st.bad=bad;render()};
+  const fail=e=>{console.error(e);say(e&&e.friendly?esc(e.message):'Could not reach the trading database. Check your internet connection and try again.',true)};
+  const side=(id,label)=>{const c=byId[id];return `<div class="tside"><small>${label}</small><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span></div>`};
+  // `locked(id)` greys out Glints that can't be picked.
+  const grid=(coll,sel,kind,markNew,locked=()=>false)=>`<div class="tgrid">${DEX_SORTED.filter(c=>coll[c.id]>0).map(c=>`<button class="tg ${sel===c.id?'on':''}" data-${kind}="${c.id}" aria-pressed="${sel===c.id}" ${locked(c.id)?'disabled':''}>${markNew&&!save.coll[c.id]?'<span class="nw">NEW</span>':''}<span class="cnt">×${coll[c.id]}</span><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span></button>`).join('')}</div>`;
+
+  const render=()=>{
+    if(token!==t0)return; // the player has gone to another screen
+    const old=app.querySelector('.trade'),y=old?old.scrollTop:0;
+    const who=st.players&&st.players.find(p=>p.key===st.with);
+    const open=st.mine.filter(t=>t.status==='open');
+    const keep3=id=>kindsAfter(id)<3; // giving this away would leave fewer than 3 kinds
+    if(st.give&&(!save.coll[st.give]||keep3(st.give)))st.give=null;
+    const canGive=Object.keys(save.coll).some(id=>byId[id]&&!keep3(id));
+    const ready=who&&st.give&&st.get&&who.coll[st.get];
+    app.innerHTML=`<div class="screen scroll trade">
+      <div class="head"><button class="ghost" id="back">← Home</button><h2>Trade</h2><span class="you">You are <b>${esc(me.name)}</b></span></div>
+      ${st.msg?`<div class="tmsg ${st.bad?'bad':''}" role="status">${st.msg}</div>`:''}
+      <section class="tsec"><h3>Offers for you${st.inc.length?` (${st.inc.length})`:''}</h3>
+        ${st.loading?'<p class="hint">Loading…</p>':st.inc.length?st.inc.map(t=>{const has=save.coll[t.get]>0,full=kindsAfter(t.get,t.give)>=3,ok=has&&full;return `<div class="toffer">${side(t.give,'You get')}<div class="tarrow">⇄</div>${side(t.get,'You give')}
+          <div class="tinfo"><span><b>${esc(t.fromName)}</b> would like to trade their ${byId[t.give].name} for your ${byId[t.get].name}.</span>
+          ${!has?`<span class="terr">You don't have a ${byId[t.get].name} right now.</span>`:!full?'<span class="terr">This would leave you fewer than 3 different Glints for your team.</span>':''}
+          <div class="tbtns"><button class="ghost primary" data-acc="${esc(t.id)}" ${ok&&!st.busy?'':'disabled'}>Accept</button><button class="ghost" data-dec="${esc(t.id)}" ${st.busy?'disabled':''}>No thanks</button></div></div></div>`}).join(''):'<p class="hint">No offers right now.</p>'}
+      </section>
+      <section class="tsec"><h3>Your offers</h3>
+        ${open.length?open.map(t=>`<div class="toffer">${side(t.give,'You give')}<div class="tarrow">⇄</div>${side(t.get,'You get')}
+          <div class="tinfo"><span>Waiting for <b>${esc(t.toName)}</b> to answer. Your ${byId[t.give].name} is set aside until then.</span>
+          <div class="tbtns"><button class="ghost" data-can="${esc(t.id)}" ${st.busy?'disabled':''}>Cancel offer</button></div></div></div>`).join(''):'<p class="hint">You have no offers waiting.</p>'}
+      </section>
+      <section class="tsec"><h3>Make an offer</h3>
+        <div class="tstep">1. Trade with<button class="ghost tiny" id="reload">↻ Refresh</button></div>
+        ${st.players===null?'<p class="hint">Loading family…</p>':st.players.length?`<div class="tpeople">${st.players.map(p=>`<button class="ghost ${st.with===p.key?'primary':''}" data-who="${esc(p.key)}">${esc(p.name)}</button>`).join('')}</div>`:'<p class="hint">Nobody else is here yet. Ask your family to open Trade on their device and pick a name, then press Refresh.</p>'}
+        ${who?`<div class="tstep">2. You give</div>
+          ${canGive?grid(save.coll,st.give,'give',false,keep3)+(Object.keys(save.coll).some(id=>byId[id]&&keep3(id))?'<p class="hint">Greyed-out Glints can\'t be traded right now: your team always needs 3 different Glints.</p>':''):'<p class="hint">Your team always needs 3 different Glints, so you can trade once you have a 4th kind or a duplicate. Open a Free Box or catch one!</p>'}
+          <div class="tstep">3. You get from ${esc(who.name)}</div>
+          ${Object.keys(who.coll).length?grid(who.coll,st.get,'get',true):`<p class="hint">${esc(who.name)} hasn't shared any Glints yet.</p>`}
+          <button class="ghost primary tsend" id="send" ${ready&&!st.busy?'':'disabled'}>${ready?`Offer my ${byId[st.give].name} for ${esc(who.name)}'s ${byId[st.get].name}`:'Pick one to give and one to get'}</button>`:''}
+      </section>
+      <p class="keys">Traded Glints join your collection the same way a catch does. Each device keeps its own collection.<br>
+        Not ${esc(me.name)}? <button class="linkbtn" id="rename" ${open.length?'disabled':''}>Change name</button>${open.length?' (cancel your offers first)':''}</p>
+    </div>`;
+    const scr=app.querySelector('.trade');if(scr)scr.scrollTop=y;
+    back();
+    $('#reload').onclick=()=>{sfx.tap();loadPlayers()};
+    app.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{sfx.tap();st.with=b.dataset.who;st.get=null;render()});
+    app.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>{sfx.tap();st.give=b.dataset.give;render()});
+    app.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{sfx.tap();st.get=b.dataset.get;render()});
+    const send=$('#send');if(send)send.onclick=sendOffer;
+    app.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>accept(st.inc.find(t=>t.id===b.dataset.acc)));
+    app.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>decline(st.inc.find(t=>t.id===b.dataset.dec)));
+    app.querySelectorAll('[data-can]').forEach(b=>b.onclick=()=>cancel(st.mine.find(t=>t.id===b.dataset.can)));
+    $('#rename').onclick=()=>{if(st.mine.some(t=>t.status==='open'))return;delete save.player;persist();go('trade')};
+  };
+
+  // Run one trade action at a time, and show any problem as a message.
+  const act=async fn=>{
+    if(st.busy)return;
+    st.busy=true;st.msg='';render();
+    try{await fn()}catch(e){fail(e)}
+    st.busy=false;render();
+  };
+  const share=()=>tradeShare().catch(e=>console.error(e));
+  const sendOffer=()=>act(async()=>{
+    const who=st.players.find(p=>p.key===st.with),give=st.give,get=st.get;
+    if(!who||!give||!get)return;
+    if(!save.coll[give])throw oops(`You don't have a ${byId[give].name} any more.`);
+    if(kindsAfter(give)<3)throw oops('Your team always needs 3 different Glints, so you can\'t trade that one right now.');
+    const {F,db}=await fb();
+    await F.setDoc(F.doc(F.collection(db,'trades')),{from:me.key,fromName:me.name,to:who.key,toName:who.name,give,get,status:'open',fromDone:false,created:F.serverTimestamp(),updated:F.serverTimestamp()});
+    // Set your Glint aside while you wait, so it can't be traded twice.
+    giveGlint(give);persist();share();
+    st.give=null;st.get=null;
+    st.msg=`Offer sent! ${esc(who.name)} will see it the next time they open Trade.`;
+  });
+  const accept=t=>t&&act(async()=>{
+    if(!save.coll[t.get])throw oops(`You don't have a ${byId[t.get].name} right now.`);
+    if(kindsAfter(t.get,t.give)<3)throw oops('This trade would leave you fewer than 3 different Glints for your team.');
+    await setTradeStatus(t,'accepted');
+    giveGlint(t.get);const isNew=getGlint(t.give);persist();share();
+    st.inc=st.inc.filter(x=>x.id!==t.id);
+    st.msg=`Trade done! You sent ${esc(t.fromName)} your ${byId[t.get].name}.`;
+    tradeReveal(t.give,`From ${esc(t.fromName)}!`,isNew?'New to your collection'+(save.team.includes(t.give)?' and added to your team.':'.'):`You now have ×${save.coll[t.give]}.`);
+  });
+  const decline=t=>t&&act(async()=>{
+    await setTradeStatus(t,'declined');
+    st.inc=st.inc.filter(x=>x.id!==t.id);
+    st.msg=`You said no thanks to ${esc(t.fromName)}.`;
+  });
+  const cancel=t=>t&&act(async()=>{
+    await setTradeStatus(t,'cancelled',{fromDone:true});
+    getGlint(t.give);persist();share();
+    st.mine=st.mine.filter(x=>x.id!==t.id);
+    st.msg=`Offer cancelled. Your ${byId[t.give].name} is back.`;
+  });
+  // Collect answers to your offers: the Glint you asked for, or your own Glint back.
+  const collect=async()=>{
+    for(const t of st.mine.filter(x=>x.status!=='open'&&!claiming.has(x.id))){
+      claiming.add(t.id);
+      try{
+        if(!await claimTrade(t))continue;
+        if(t.status==='accepted'){
+          const isNew=getGlint(t.get);persist();
+          say(`${esc(t.toName)} said yes! You got their ${byId[t.get].name}.`);
+          tradeReveal(t.get,`${esc(t.toName)} said yes!`,`You traded your ${byId[t.give].name} for this ${byId[t.get].name}.`+(isNew?' It\'s new to your collection!':''));
+        }else{
+          getGlint(t.give);persist();
+          say(`${esc(t.toName)} said no thanks, so your ${byId[t.give].name} came back.`);
+        }
+        share();
+      }catch(e){claiming.delete(t.id);console.error(e)}
+    }
+  };
+  const loadPlayers=async()=>{
+    try{st.players=await tradePlayers();if(st.with&&!st.players.some(p=>p.key===st.with))st.with=null;render()}
+    catch(e){fail(e)}
+  };
+
+  render();
+  (async()=>{
+    try{
+      const {F,inc,mine}=await tradeQueries();
+      if(token!==t0)return;
+      // Live updates: offers appear and answers arrive without reloading.
+      const u1=F.onSnapshot(inc,s=>{
+        st.inc=tradeRows(s);st.loading=false;render();
+        // An offer from someone new means they've joined: refresh the family list.
+        if(st.players&&st.inc.some(t=>!st.players.some(p=>p.key===t.from)))loadPlayers();
+      },fail);
+      const u2=F.onSnapshot(mine,s=>{st.mine=tradeRows(s);render();collect()},fail);
+      leave=()=>{u1();u2()};
+      share();loadPlayers();
+    }catch(e){st.loading=false;fail(e)}
+  })();
+};
+
+// First visit to Trade: pick a player name (no password).
+function tradeName(){
+  const t0=token;
+  app.innerHTML=`<div class="screen scroll trade"><div class="head"><button class="ghost" id="back">← Home</button><h2>Trade</h2></div>
+    <section class="tsec tname"><h3>Pick your player name</h3>
+      <p class="hint">Your family sees this name when you trade. There's no password, so choose a name they'll know, like Nana or Sam.</p>
+      <input class="tin" id="pname" maxlength="16" autocomplete="off" placeholder="Your name" aria-label="Your player name">
+      <p class="terr" id="perr" role="alert"></p>
+      <div class="tbtns" id="pbtns"><button class="ghost primary" id="pgo">Start trading</button></div>
+    </section></div>`;
+  $('#back').onclick=()=>go('home');
+  const inp=$('#pname'),err=$('#perr');
+  inp.focus();
+  const use=async(name,key)=>{
+    save.player={name,key};persist();
+    try{await tradeShare()}catch(e){console.error(e)}
+    if(token===t0)go('trade');
+  };
+  const submit=async()=>{
+    const name=cleanName(inp.value);err.textContent='';
+    if(!okName(name)){err.textContent='Use 1 to 16 letters or numbers. Spaces are fine.';return}
+    $('#pgo').disabled=true;
+    try{
+      const {F,db}=await fb(),s=await F.getDoc(F.doc(db,'players',nameKey(name)));
+      if(token!==t0)return;
+      if(!s.exists())return use(name,nameKey(name));
+      const taken=cleanName(s.data().name)||name;
+      $('#pbtns').innerHTML=`<p class="hint">Someone is already called <b>${esc(taken)}</b>. Is that you on another device?</p><button class="ghost primary" id="pyes">Yes, that's me</button><button class="ghost" id="pno">Pick another name</button>`;
+      $('#pyes').onclick=()=>use(taken,nameKey(name));
+      $('#pno').onclick=()=>go('trade');
+    }catch(e){
+      console.error(e);
+      if(token===t0){err.textContent='Could not reach the trading database. Check your internet connection and try again.';$('#pgo').disabled=false}
+    }
+  };
+  $('#pgo').onclick=submit;
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
 }
 
 go('home');
