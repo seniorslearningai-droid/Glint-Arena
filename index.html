@@ -172,6 +172,12 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .ring.t{border:6px solid var(--good);box-shadow:0 0 18px rgba(70,217,124,.5)}
 .ring.m{border:5px solid var(--bad)}
 .catchring{position:absolute;left:50%;top:50%;width:110%;aspect-ratio:1;max-width:none;transform:translate(-50%,-50%);border-radius:50%;border:5px solid #fff;z-index:2}
+.ovdim{position:absolute;inset:0;background:rgba(5,9,18,.5)}
+.wheelwrap{position:absolute;left:50%;top:57%;height:min(64%,230px);aspect-ratio:1;max-width:80%;transform:translate(-50%,-50%)}
+.wheel{width:100%;height:100%;filter:drop-shadow(0 8px 16px rgba(0,0,0,.55))}
+.wheel svg{width:100%;height:100%;display:block}
+.wheelptr{position:absolute;left:50%;top:-12px;transform:translateX(-50%);width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:26px solid var(--gold);filter:drop-shadow(0 3px 0 #6e4900);z-index:2}
+.ghost.skip{color:var(--muted)}
 
 .team{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .card{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:6px 8px 8px;display:flex;flex-direction:column;gap:3px;text-align:left;min-width:0;transition:border-color .15s,opacity .3s}
@@ -448,7 +454,7 @@ screens.home=()=>{
       <li><b>Speed roulette</b>Stop the marker in the green zone to strike first.</li>
       <li><b>Mash</b>Every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.</li>
       <li><b>Guard</b>Press when the red ring meets the green ring.</li>
-      <li><b>Catch</b>Throw when the ring is small and gold. High-star Glints are hard to catch, so save Gold Capsules for them.</li>
+      <li><b>Catch</b>Stop the star wheel. Red catches best, then blue, black and purple. Save Gold Capsules for high-star Glints.</li>
     </ol>
     <p class="keys">Space or Enter works as the big button. Wins: ${save.wins} · Catches: ${save.caught} · Gold Capsules: ${save.gold}<br>Next boss: ${curBoss().name} ${starStr(6)} · ${bossLeft()?`${bossLeft()} more win${bossLeft()===1?'':'s'} to unlock`:'ready to battle!'}</p>
   </div>`;
@@ -743,16 +749,53 @@ async function wildTurn(wi){
   else if(m>1){msg(`Ouch, a strong hit on <b>${tg.name}</b>.`);await sleep(800)}
 }
 
-function catchTiming(wi,gold){
+// Star wheel: 10 equal slices. Purple ×4 (40%), black ×3 (30%), blue ×2 (20%), red ×1 (10%).
+const WHEEL=['purple','black','purple','blue','black','purple','red','black','purple','blue'];
+const STARS={
+  red:{c:'#ff3b3b',name:'Red star',bonus:.35},
+  blue:{c:'#2f7bff',name:'Blue star',bonus:.2},
+  black:{c:'#16161d',name:'Black star',bonus:.08},
+  purple:{c:'#9b4dff',name:'Purple star',bonus:0}
+};
+function starPts(cx,cy,R,r){const p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r:R;p.push((cx+Math.cos(a)*q).toFixed(1)+','+(cy+Math.sin(a)*q).toFixed(1))}return p.join(' ')}
+function wheelSVG(){
+  const n=WHEEL.length,seg=360/n,rad=d=>d*Math.PI/180;let s='';
+  WHEEL.forEach((k,i)=>{
+    const a0=rad(i*seg-90),a1=rad((i+1)*seg-90),am=rad((i+.5)*seg-90);
+    s+=`<path d="M100 100L${(100+100*Math.cos(a0)).toFixed(1)} ${(100+100*Math.sin(a0)).toFixed(1)}A100 100 0 0 1 ${(100+100*Math.cos(a1)).toFixed(1)} ${(100+100*Math.sin(a1)).toFixed(1)}Z" fill="${i%2?'#ffe7b0':'#fff6dd'}" stroke="#c98a00" stroke-width="1.5"/>`;
+    const sx=100+66*Math.cos(am),sy=100+66*Math.sin(am);
+    s+=`<polygon points="${starPts(sx,sy,19,8)}" fill="${STARS[k].c}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" transform="rotate(${(i+.5)*seg} ${sx.toFixed(1)} ${sy.toFixed(1)})"/>`;
+  });
+  return `<svg viewBox="-4 -4 208 208" aria-hidden="true"><circle cx="100" cy="100" r="103" fill="#2e1f00"/>${s}<circle cx="100" cy="100" r="14" fill="#ffc93c" stroke="#6e4900" stroke-width="3"/></svg>`;
+}
+// Spins until the button is pressed, then slows to a stop. Resolves with the star color, or 'skip'.
+function starWheel(){
   return new Promise(res=>{
-    const t=token,ring=document.createElement('div');ring.className='catchring';$('#wild'+wi).appendChild(ring);
-    btn('THROW!',true);
-    const pT=gold?.8:.68;
-    const t0=performance.now();let s=1,done=false;
-    const loop=now=>{if(t!==token||done)return;s=1.05+.55*Math.sin((now-t0)/360);ring.style.transform=`translate(-50%,-50%) scale(${s})`;
-      ring.style.borderColor=s<pT?'var(--gold)':s<.95?'var(--good)':'#fff';ring.style.boxShadow=s<pT?'0 0 24px var(--gold)':'none';requestAnimationFrame(loop)};
-    requestAnimationFrame(loop);
-    pressHandler=()=>{if(done)return;done=true;pressHandler=null;btn('…',false);ring.remove();res(s<pT?'perfect':s<.95?'good':'ok')};
+    const t=token;
+    $('#ov').innerHTML=`<div class="ovdim"></div><div class="wheelwrap"><div class="wheelptr"></div><div class="wheel" id="wheel">${wheelSVG()}</div></div><div class="olabel" id="wl" style="top:auto;bottom:12px">STAR WHEEL</div>`;
+    btn('STOP!',true);
+    const wh=$('#wheel');let ang=0,last=performance.now(),done=false,stopping=false;
+    const spin=now=>{if(t!==token||stopping)return;ang=(ang+.5*(now-last))%360;last=now;wh.style.transform=`rotate(${ang}deg)`;requestAnimationFrame(spin)};
+    requestAnimationFrame(spin);
+    const finish=v=>{if(done)return;done=true;pressHandler=null;B.onSkip=null;res(v)};
+    B.onSkip=()=>{if(stopping)return;stopping=true;$('#ov').innerHTML='';finish('skip')};
+    pressHandler=()=>{
+      if(stopping)return;stopping=true;pressHandler=null;B.onSkip=null;btn('…',false);
+      const seg=360/WHEEL.length,idx=Math.floor(Math.random()*WHEEL.length),a=(idx+rnd(.15,.85))*seg;
+      const start=ang,target=start+720+((((-a-start)%360)+360)%360),dur=1900,t0=performance.now();
+      let lastTick=Math.floor(start/seg);
+      const step=now=>{
+        if(t!==token)return;
+        const k=Math.min(1,(now-t0)/dur);ang=start+(target-start)*(1-Math.pow(1-k,3));wh.style.transform=`rotate(${ang}deg)`;
+        const tick=Math.floor(ang/seg);if(tick!==lastTick){lastTick=tick;tone(900,.02,'square',.02)}
+        if(k<1){requestAnimationFrame(step);return}
+        const kind=WHEEL[idx],lbl=$('#wl');
+        if(lbl){lbl.textContent=STARS[kind].name.toUpperCase()+'!';lbl.style.color=kind==='black'?'#fff':STARS[kind].c}
+        (kind==='red'?sfx.win:kind==='blue'?sfx.good:sfx.tap)();
+        setTimeout(()=>{if(t===token){$('#ov').innerHTML='';finish(kind)}},1000);
+      };
+      requestAnimationFrame(step);
+    };
   });
 }
 
@@ -760,27 +803,31 @@ async function catchPhase(){
   const arena=$('#arena'),lines=[];
   sfx.win();
   B.wilds.forEach((w,i)=>$('#wild'+i).classList.add('ko'));
-  msg(B.wilds.length>1?`All ${B.wilds.length} wild Glints are worn out! You get one Star Capsule for each.`:`<b>${B.wilds[0].name}</b> is worn out! Throw a <b>Star Capsule</b> when the ring is small and gold.`);
+  msg(B.wilds.length>1?`All ${B.wilds.length} wild Glints are worn out! You get one Star Capsule for each.`:`<b>${B.wilds[0].name}</b> is worn out! Spin the star wheel, then throw a <b>Star Capsule</b>.`);
   await sleep(1300);
+  let skipAll=false;
   for(let wi=0;wi<B.wilds.length;wi++){
     const w=B.wilds[wi],wild=$('#wild'+wi),inner=$('#wildIn'+wi);
     wild.classList.remove('ko');
     let throws=1,caught=false;
     while(throws>0&&!caught){
-      // Gold Capsule toggle
+      // Gold Capsule toggle and Skip catching
       let useGold=false;
       const cx=$('#cx');
-      const drawToggle=()=>{cx.innerHTML=save.gold>0?`<button class="ghost goldt ${useGold?'on':''}" id="gt">Gold Capsule ×${save.gold}: ${useGold?'ON':'OFF'}</button>`:'';
-        const gt=$('#gt');if(gt)gt.onclick=()=>{useGold=!useGold;sfx.tap();drawToggle();say()}};
-      const say=()=>msg(`Catch <b>${w.name}</b>! You get <b>1</b> Star Capsule, so make it count.${useGold?' <b style="color:var(--gold)">Gold Capsule ready</b>, it catches much better.':save.gold>0?' Tap Gold Capsule to use one.':''} Throw when the ring shrinks!`);
+      const drawToggle=()=>{cx.innerHTML=(save.gold>0?`<button class="ghost goldt ${useGold?'on':''}" id="gt">Gold Capsule ×${save.gold}: ${useGold?'ON':'OFF'}</button>`:'')
+          +`<button class="ghost skip" id="skipc">Skip catching</button>`;
+        const gt=$('#gt');if(gt)gt.onclick=()=>{useGold=!useGold;sfx.tap();drawToggle();say()};
+        $('#skipc').onclick=()=>{sfx.tap();if(B.onSkip)B.onSkip()}};
+      const say=()=>msg(`Catch <b>${w.name}</b>! Press <b>STOP</b> to spin the star wheel. <span style="color:#ff6b6b">Red</span> catches best, then <span style="color:#6aa4ff">blue</span>, black and <span style="color:#b98aff">purple</span>.${useGold?' <b style="color:var(--gold)">Gold Capsule ready!</b>':save.gold>0?' Tap Gold Capsule to use one.':''}`);
       drawToggle();say();
-      const q=await catchTiming(wi,useGold);
+      const q=await starWheel();
       cx.innerHTML='';
+      if(q==='skip'){skipAll=true;break}
       throws--;
       const gold=useGold;if(gold){save.gold--;persist()}
-      const bonus={perfect:.25,good:.1,ok:0}[q]+(gold?.25:0);
+      const bonus=STARS[q].bonus+(gold?.25:0);
       const chance=Math.max(.05,Math.min(.9,CATCH_BASE[w.stars]+bonus));
-      msg({perfect:'<b style="color:var(--gold)">PERFECT THROW!</b>',good:'<b style="color:var(--good)">Nice throw!</b>',ok:'Throw!'}[q]+(gold?' <b style="color:var(--gold)">Gold Capsule!</b>':''));
+      msg(`<b style="color:${q==='black'?'#fff':STARS[q].c}">${STARS[q].name}!</b> ${STARS[q].bonus?`Catch chance +${Math.round(STARS[q].bonus*100)}%.`:'No bonus this time.'}`+(gold?' <b style="color:var(--gold)">Gold Capsule!</b>':'')+' Throw!');
       const ar=arena.getBoundingClientRect(),wr=wild.getBoundingClientRect();
       const x=wr.left-ar.left+wr.width/2,y=wr.top-ar.top+wr.height*.6;
       const capEl=document.createElement('div');capEl.className='capsule';capEl.innerHTML=cap(gold);capEl.style.left=x+'px';capEl.style.top=y+'px';
@@ -814,6 +861,12 @@ async function catchPhase(){
         msg(`Argh! <b>${w.name}</b> broke free!`);
         await sleep(1100);
       }
+    }
+    if(skipAll){
+      const rest=B.wilds.slice(wi);
+      await Promise.all(rest.map((x,j)=>anim($('#wildIn'+(wi+j)),[{opacity:1},{opacity:0}],400,'ease-out')));
+      lines.push(`You skipped catching ${rest.map(x=>`<b>${x.name}</b>`).join(', ')}.`);
+      break;
     }
     if(!caught){
       await anim(inner,[{transform:'translateX(0)',opacity:1},{transform:'translateX(160%)',opacity:0}],600,'ease-in');
@@ -866,11 +919,14 @@ function results(text,won){
   persist();
   text+=' <span style="color:var(--gold)">The Free Box has refilled!</span>';
   const d=$('#deck');if(!d)return;
+  // After losing a normal battle, the big button replays the same squad.
+  const retry=!won&&B.mode!=='boss',squad=B.wilds.map(w=>byId[w.id]),mode=B.mode;
   d.innerHTML=`<div class="info"><div class="msg">${text}</div>
-    <div class="rbtns"><button class="ghost" id="dexb">Team &amp; Collection</button><button class="ghost" id="homeb">Home</button></div></div>
-    <button class="bigbtn live" id="big">NEXT</button>`;
+    <div class="rbtns">${retry?'<button class="ghost" id="newb">New squads</button>':''}<button class="ghost" id="dexb">Team &amp; Collection</button><button class="ghost" id="homeb">Home</button></div></div>
+    <button class="bigbtn live" id="big">${retry?'TRY AGAIN':'NEXT'}</button>`;
   $('#dexb').onclick=()=>go('dex');$('#homeb').onclick=()=>go('home');
-  pressHandler=()=>{sfx.tap();go('choose')};
+  if(retry)$('#newb').onclick=()=>go('choose');
+  pressHandler=retry?()=>{sfx.tap();battle(squad,mode)}:()=>{sfx.tap();go('choose')};
 }
 
 go('home');
