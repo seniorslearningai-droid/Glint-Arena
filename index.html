@@ -562,6 +562,8 @@ if(!save.bossSwitch1){
 }
 // Clear any extra wins added by earlier escaped bosses.
 save.boss.need=BOSS_UNLOCK;save.boss.fails=0;
+// One-time switch: make Pyromane the current boss (win progress is kept).
+if(!save.bossPyromane){save.boss.idx=BOSSES.findIndex(b=>b.id==='pyromane');save.bossPyromane=true;try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}}
 const curBoss=()=>BOSSES[save.boss.idx%BOSSES.length];
 const bossLeft=()=>Math.max(0,save.boss.need-save.boss.prog);
 save.team=save.team.filter(id=>byId[id]&&save.coll[id]);
