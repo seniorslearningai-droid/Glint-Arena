@@ -13,7 +13,7 @@ All the creatures, names and art in this game are original.
 - **Levels and coins:** wild Glints are Lv 5. Caught Glints start at Lv 1. Every battle earns coins (more for wins), which you spend in Team & Collection to level Glints up, up to Lv 30.
 - **Card Shop:** after you beat a wild squad, a little 3D shop appears and its card machine prints a card for every Glint you caught.
 - **Try again:** after losing a battle, replay the same squad.
-- **Free Box:** opens once after every battle for a free 2★–3★ card, with a rare 5★.
+- **Free Box:** opens once after every battle for a free 2★–3★ card, with a rare 5★ (8%) and a super-rare 6★ boss card (2%).
 - **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then a new boss is picked at random, with every boss equally likely.
 
 Space or Enter works as the big button.

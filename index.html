@@ -515,7 +515,7 @@ screens.home=()=>{
       <button class="freebox ${ready?'ready':''}" id="freebox" ${ready?'':'disabled'}>
         <span class="fb-lid"></span>
         <span class="fb-title">FREE BOX</span>
-        <span class="fb-sub">${ready?'Tap for a free card!<br><span class="stars">★★–★★★</span> · rare <span class="stars">★★★★★</span>':'Refills after your next battle'}</span>
+        <span class="fb-sub">${ready?'Tap for a free card!<br><span class="stars">★★–★★★</span> · rare <span class="stars">★★★★★</span> or <span class="stars">★★★★★★</span>':'Refills after your next battle'}</span>
       </button>
     </div>
     <button class="ghost" id="dexbtn">Team &amp; Collection · ${n}/${DEX.length} caught</button>
@@ -537,7 +537,8 @@ screens.home=()=>{
 function openFreeBox(){
   if(save.freeReady===false)return;
   const roll=Math.random();
-  const tier=roll<.08?5:roll<.5?3:2;
+  // 2% for a 6-star (boss) card, 8% for 5-star, then 3-star and 2-star.
+  const tier=roll<.02?6:roll<.1?5:roll<.5?3:2;
   const pool=DEX.filter(c=>c.stars===tier);
   const c=pool[Math.floor(Math.random()*pool.length)];
   const isNew=!save.coll[c.id];
@@ -546,16 +547,16 @@ function openFreeBox(){
   const gotGold=Math.random()<.3;if(gotGold)save.gold++;
   save.freeReady=false;persist();
   const ov=document.createElement('div');ov.className='reveal';
-  ov.innerHTML=`<div class="rcard ${tier===5?'gold':''}">
+  ov.innerHTML=`<div class="rcard ${tier>=5?'gold':''}">
     <div class="rflip">
       <div class="rback">${cap(false)}<span>FREE BOX</span></div>
       <div class="rfront"><div class="art">${art(c)}</div><h3>${c.name}</h3><div class="stars">${starStr(c.stars)}</div>${chip(c.type)}
-        <p>${tier===5?'<b style="color:var(--gold)">A 5-star card! Lucky!</b><br>':''}${isNew?'New to your collection'+(save.team.includes(c.id)?' and added to your team.':'.'):'Duplicate · now ×'+save.coll[c.id]}${gotGold?'<br><b style="color:var(--gold)">Bonus: +1 Gold Capsule!</b>':''}</p>
+        <p>${tier===6?'<b style="color:var(--pink)">A 6-star card! Super lucky!</b><br>':tier===5?'<b style="color:var(--gold)">A 5-star card! Lucky!</b><br>':''}${isNew?'New to your collection'+(save.team.includes(c.id)?' and added to your team.':'.'):'Duplicate · now ×'+save.coll[c.id]}${gotGold?'<br><b style="color:var(--gold)">Bonus: +1 Gold Capsule!</b>':''}</p>
         <button class="ghost primary" id="rok">Nice!</button></div>
     </div></div>`;
   app.appendChild(ov);
   tone(300,.5,'triangle',.05,0,700);
-  setTimeout(()=>{ov.querySelector('.rflip').classList.add('open');tier===5?(sfx.win(),sfx.big()):sfx.good()},700);
+  setTimeout(()=>{ov.querySelector('.rflip').classList.add('open');tier>=5?(sfx.win(),sfx.big()):sfx.good()},700);
   const close=()=>go('home');
   ov.querySelector('#rok').onclick=close;
   pressHandler=()=>{if(ov.querySelector('.rflip.open'))close()};
