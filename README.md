@@ -1,0 +1,28 @@
+# Glint Arena
+
+An arcade creature-battling game that runs in your web browser. Battle squads of wild Glints, mash the button to power up your team's attacks, time your guards, and throw Star Capsules to catch them.
+
+All the creatures, names and art in this game are original.
+
+## How to play
+
+- **Speed roulette:** stop the marker in the green zone to attack first.
+- **Mash:** every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.
+- **Guard:** press when the red ring meets the green ring.
+- **Catch:** you get one Star Capsule for each wild Glint. Throw when the ring is small and gold. Gold Capsules catch better.
+- **Free Box:** opens once after every battle for a free 2★–3★ card, with a rare 5★.
+- **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then the next boss in the rotation takes its place.
+
+Space or Enter works as the big button.
+
+## Run it
+
+Open `index.html` in a web browser, or run the small local server:
+
+```bash
+node server.js
+```
+
+Then go to http://localhost:8792.
+
+Your progress is saved in the browser you play in.
