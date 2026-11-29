@@ -225,32 +225,32 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .spark{position:absolute;width:14px;height:14px;margin:-7px;pointer-events:none;z-index:6}
 
 /* ---------- 3D card shop ---------- */
-.shopov{position:fixed;inset:0;z-index:60;background:rgba(5,9,18,.88);display:flex;align-items:center;justify-content:center;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));overflow-y:auto}
-.shopbox{width:min(640px,100%);background:var(--panel);border:3px solid var(--gold-d);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;box-shadow:0 0 50px rgba(255,201,60,.25)}
-.shopbox h2{font-size:clamp(18px,5vw,26px);color:var(--gold)}
-.scene{position:relative;width:100%;height:290px;perspective:900px;perspective-origin:50% 35%;overflow:hidden;border-radius:16px;background:linear-gradient(#1b1430,#120d22)}
+.shopov{position:fixed;inset:0;z-index:60;background:#fff6e6;display:flex}
+.shopbox{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;color:#4a2340;background:linear-gradient(#fffaf0,#ffe6f1);padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.shopbox h2{font-size:clamp(22px,5vw,34px);color:#e0306f;text-shadow:0 3px 0 #ffc93c}
+.scene{position:relative;flex:1;min-height:220px;width:100%;perspective:1000px;perspective-origin:50% 35%;overflow:hidden;border-radius:20px;border:4px solid #ffc93c;background:radial-gradient(circle at 50% 25%,#ffffff 0%,#fff1d6 45%,#ffd6e8 100%);box-shadow:0 10px 30px rgba(224,48,111,.18)}
 .room{position:absolute;left:50%;top:58%;width:1px;height:1px;transform-style:preserve-3d;--s:1;transform:scale(var(--s)) rotateX(-12deg) rotateY(-20deg);animation:sway 7s ease-in-out infinite alternate}
 @keyframes sway{from{transform:scale(var(--s)) rotateX(-12deg) rotateY(-28deg)}to{transform:scale(var(--s)) rotateX(-10deg) rotateY(-10deg)}}
 .room>div,.mach>div{position:absolute;backface-visibility:hidden}
 .room .mach{transform-style:preserve-3d;left:0;top:0;width:0;height:0;backface-visibility:visible}
-.f-floor{width:520px;height:420px;left:-260px;top:-210px;transform:translateY(120px) rotateX(90deg);background:repeating-conic-gradient(#3b2b55 0 25%,#2c2042 0 50%) 0 0/52px 52px}
-.f-back{width:520px;height:300px;left:-260px;top:-180px;transform:translateZ(-210px);background:repeating-linear-gradient(90deg,#4a2f63 0 26px,#53356f 26px 52px);display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px}
-.f-left{width:420px;height:300px;left:-210px;top:-180px;transform:translateX(-260px) rotateY(90deg);background:repeating-linear-gradient(90deg,#3e2754 0 26px,#462c5e 26px 52px)}
-.shopsign{font-family:var(--display);font-size:26px;color:#fff6d8;background:#c21858;border:4px solid var(--gold);border-radius:12px;padding:4px 18px;box-shadow:0 0 22px rgba(255,79,139,.7)}
-.shelf{width:420px;height:58px;border-bottom:8px solid #8a5a2b;display:flex;align-items:flex-end;justify-content:space-around}
+.f-floor{width:520px;height:420px;left:-260px;top:-210px;transform:translateY(120px) rotateX(90deg);background:repeating-conic-gradient(#fff3c4 0 25%,#ffd98a 0 50%) 0 0/52px 52px}
+.f-back{width:520px;height:300px;left:-260px;top:-180px;transform:translateZ(-210px);background:repeating-linear-gradient(90deg,#ffe3ef 0 26px,#ffd0e3 26px 52px);display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px}
+.f-left{width:420px;height:300px;left:-210px;top:-180px;transform:translateX(-260px) rotateY(90deg);background:repeating-linear-gradient(90deg,#ffd6e6 0 26px,#ffc3da 26px 52px)}
+.shopsign{font-family:var(--display);font-size:26px;color:#fff;background:#ff3d7f;border:4px solid #ffc93c;border-radius:12px;padding:4px 18px;box-shadow:0 0 26px rgba(255,201,60,.9)}
+.shelf{width:420px;height:58px;border-bottom:8px solid #d9984f;display:flex;align-items:flex-end;justify-content:space-around}
 .shelf i{display:block;width:30px;border-radius:4px 4px 0 0;border:2px solid rgba(0,0,0,.3)}
 .poster{position:absolute;width:86px;height:112px;left:166px;top:80px;background:var(--panel);border:4px solid var(--gold);border-radius:8px;padding:4px}
 .poster .art{width:100%}
-.m-front{width:160px;height:240px;left:-80px;top:-120px;transform:translateZ(-5px);background:linear-gradient(#ff5a92,#c21858);border:4px solid #5a1530;border-radius:14px 14px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px;transform-style:preserve-3d;backface-visibility:visible}
-.m-back{width:160px;height:240px;left:-80px;top:-120px;transform:translateZ(-115px) rotateY(180deg);background:#8a1240}
-.m-left,.m-right{width:110px;height:240px;left:-55px;top:-120px;background:linear-gradient(90deg,#a3144b,#d42a68)}
+.m-front{width:160px;height:240px;left:-80px;top:-120px;transform:translateZ(-5px);background:linear-gradient(#ff8db5,#ff3d7f);border:4px solid #b81e57;border-radius:14px 14px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px;transform-style:preserve-3d;backface-visibility:visible;box-shadow:0 0 40px rgba(255,201,60,.75)}
+.m-back{width:160px;height:240px;left:-80px;top:-120px;transform:translateZ(-115px) rotateY(180deg);background:#e0306f}
+.m-left,.m-right{width:110px;height:240px;left:-55px;top:-120px;background:linear-gradient(90deg,#e8407c,#ff6f9f)}
 .m-left{transform:translateX(-80px) translateZ(-60px) rotateY(-90deg)}
 .m-right{transform:translateX(80px) translateZ(-60px) rotateY(90deg)}
 .m-top{width:160px;height:110px;left:-80px;top:-55px;transform:translateY(-120px) translateZ(-60px) rotateX(90deg);background:#ffc93c}
-.mscreen{width:100%;height:84px;border-radius:8px;background:radial-gradient(circle at 50% 40%,#5be3ff,#1a4f8f);border:3px solid #2e1f00;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:14px;color:#fff;text-shadow:0 2px 0 #0a2a4f;animation:screenglow 1.2s ease-in-out infinite alternate}
+.mscreen{width:100%;height:84px;border-radius:8px;background:radial-gradient(circle at 50% 40%,#b8f6ff,#3fb8f0);border:3px solid #b81e57;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:14px;color:#fff;text-shadow:0 2px 0 #1a6fa8;animation:screenglow 1.2s ease-in-out infinite alternate}
 @keyframes screenglow{to{filter:brightness(1.25)}}
 .mbtn{width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0b0,var(--gold) 45%,var(--gold-d));border:4px solid #2e1f00}
-.mslot{position:relative;width:110px;height:12px;margin-top:auto;margin-bottom:14px;border-radius:6px;background:#14081c;border:3px solid #2e1f00;transform-style:preserve-3d}
+.mslot{position:relative;width:110px;height:12px;margin-top:auto;margin-bottom:14px;border-radius:6px;background:#5a1530;border:3px solid #b81e57;transform-style:preserve-3d}
 .mslot .pcard{position:absolute;left:50%;top:6px;width:60px;height:84px;margin-left:-30px;border-radius:6px;background:linear-gradient(#fff6dd,#ffe7b0);border:3px solid var(--gold);transform-origin:50% 0;transform:scaleY(0)}
 .mlabel{font-size:11px;font-weight:900;color:#fff6d8;letter-spacing:.08em}
 .cardrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;min-height:20px}
@@ -259,7 +259,7 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .gcard b{font-size:12px}
 .gcard .new{font-size:10px;font-weight:900;color:#fff;background:var(--pink);border-radius:6px;padding:0 5px}
 @keyframes cardin{from{transform:perspective(500px) rotateY(90deg) translateY(-30px);opacity:0}to{transform:none;opacity:1}}
-.shopmsg{margin:0;color:var(--muted);font-size:14px;max-width:46ch}
+.shopmsg{margin:0;color:#7a4a66;font-size:15px;font-weight:800;max-width:46ch}
 @media (prefers-reduced-motion:reduce){.room{animation:none}.mscreen{animation:none}}
 @media (max-width:520px){
   .picks{grid-template-columns:1fr}
@@ -982,7 +982,7 @@ function cardShop(list){
       <button class="ghost primary" id="shopok" ${list.length?'hidden':''}>Collect cards</button>
     </div>`;
     app.appendChild(ov);
-    const fit=()=>{const sc=ov.querySelector('#scene'),rm=ov.querySelector('#room');if(sc&&rm)rm.style.setProperty('--s',Math.min(1,sc.clientWidth/560).toFixed(3))};
+    const fit=()=>{const sc=ov.querySelector('#scene'),rm=ov.querySelector('#room');if(sc&&rm)rm.style.setProperty('--s',Math.max(.5,Math.min(2.4,sc.clientWidth/600,sc.clientHeight/360)).toFixed(3))};
     fit();window.addEventListener('resize',fit);
     const close=()=>{window.removeEventListener('resize',fit);pressHandler=null;ov.remove();res()};
     const ready=()=>{const b=ov.querySelector('#shopok');if(!b)return;b.hidden=false;b.textContent=list.length?'Collect cards':'Continue';b.onclick=close;pressHandler=close;b.focus()};
