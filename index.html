@@ -1180,7 +1180,7 @@ function starWheel(){
     pressHandler=()=>{
       if(stopping)return;stopping=true;pressHandler=null;B.onSkip=null;btn('…',false);
       const seg=360/WHEEL.length,idx=Math.floor(Math.random()*WHEEL.length),a=(idx+rnd(.15,.85))*seg;
-      const start=ang,target=start+720+((((-a-start)%360)+360)%360),dur=1900,t0=performance.now();
+      const start=ang,target=start+720+((((-a-start)%360)+360)%360),dur=1100,t0=performance.now();
       let lastTick=Math.floor(start/seg);
       const step=now=>{
         if(t!==token)return;
@@ -1190,7 +1190,7 @@ function starWheel(){
         const kind=WHEEL[idx],lbl=$('#wl');
         if(lbl){lbl.textContent=STARS[kind].name.toUpperCase()+'!';lbl.style.color=kind==='black'?'#fff':STARS[kind].c}
         (kind==='red'?sfx.win:kind==='blue'?sfx.good:sfx.tap)();
-        setTimeout(()=>{if(t===token){$('#ov').innerHTML='';finish(kind)}},1000);
+        setTimeout(()=>{if(t===token){$('#ov').innerHTML='';finish(kind)}},550);
       };
       requestAnimationFrame(step);
     };
@@ -1202,7 +1202,7 @@ async function catchPhase(){
   sfx.win();
   B.wilds.forEach((w,i)=>$('#wild'+i).classList.add('ko'));
   msg(B.wilds.length>1?`All ${B.wilds.length} wild Glints are worn out! You get one Star Capsule for each.`:`<b>${B.wilds[0].name}</b> is worn out! Spin the star wheel, then throw a <b>Star Capsule</b>.`);
-  await sleep(1300);
+  await sleep(800);
   let skipAll=false;
   for(let wi=0;wi<B.wilds.length;wi++){
     const w=B.wilds[wi],wild=$('#wild'+wi),inner=$('#wildIn'+wi);
@@ -1231,20 +1231,20 @@ async function catchPhase(){
       const capEl=document.createElement('div');capEl.className='capsule';capEl.innerHTML=cap(gold,STARS[q].c);capEl.style.left=x+'px';capEl.style.top=y+'px';
       $('#fx').appendChild(capEl);
       tone(400,.3,'triangle',.05,0,900);
-      await anim(capEl,[{transform:`translate(0,${ar.height-y+40}px) scale(1.6) rotate(0)`},{transform:'translate(0,0) scale(1) rotate(720deg)'}],320,'cubic-bezier(.25,.7,.4,1)');
+      await anim(capEl,[{transform:`translate(0,${ar.height-y+40}px) scale(1.6) rotate(0)`},{transform:'translate(0,0) scale(1) rotate(720deg)'}],250,'cubic-bezier(.25,.7,.4,1)');
       flash();
-      await anim(inner,[{transform:'scale(1)',filter:'brightness(1)'},{transform:'scale(0)',filter:'brightness(4)'}],200,'ease-in');
-      await sleep(120);
+      await anim(inner,[{transform:'scale(1)',filter:'brightness(1)'},{transform:'scale(0)',filter:'brightness(4)'}],160,'ease-in');
+      await sleep(60);
       const p=Math.pow(chance,1/3);let ok=true;
       for(let k=0;k<3;k++){
         sfx.wobble();
-        await anim(capEl,[{transform:'rotate(0)'},{transform:'rotate(-28deg)'},{transform:'rotate(22deg)'},{transform:'rotate(0)'}],260,'ease-in-out');
+        await anim(capEl,[{transform:'rotate(0)'},{transform:'rotate(-28deg)'},{transform:'rotate(22deg)'},{transform:'rotate(0)'}],200,'ease-in-out');
         if(Math.random()>p){ok=false;break}
-        await sleep(100);
+        await sleep(60);
       }
       if(ok){
         caught=true;B.caught=(B.caught||0)+1;sfx.win();sparkles(capEl,gold,STARS[q].c);
-        await sleep(400);
+        await sleep(300);
         // Each caught Glint is its own copy with its own level (sometimes a lucky Lv 2 or 3).
         const newLv=catchLv(),oldLv=lvOf(w.id),isNew=addCopy(w.id,newLv);save.caught++;
         // A new copy that's stronger than your chosen one becomes the one that battles.
@@ -1258,7 +1258,7 @@ async function catchPhase(){
           :`Now ×${save.coll[w.id]}. This one is Lv ${newLv}`+(newLv>1?' '+lucky('(lucky catch!)'):'')
             +(better?`, stronger than your other one, so it battles for you now.`:'.')}`);
         msg(lines[lines.length-1]);
-        await sleep(wi<B.wilds.length-1?550:150);
+        await sleep(wi<B.wilds.length-1?400:120);
       }else{
         sfx.bad();
         capEl.remove();
