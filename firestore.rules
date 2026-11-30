@@ -5,22 +5,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Each player's name and the Glints they have (so family can choose what to ask for).
+    // Each player's name, the Glints they have and each copy's level (so family can choose what to ask for).
     match /players/{key} {
       allow read: if true;
-      allow create, update: if request.resource.data.keys().hasOnly(['name', 'coll', 'updated'])
+      allow create, update: if request.resource.data.keys().hasOnly(['name', 'coll', 'lvs', 'updated'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1
         && request.resource.data.name.size() <= 16
         && request.resource.data.coll is map
-        && request.resource.data.coll.size() <= 100;
+        && request.resource.data.coll.size() <= 100
+        && (!('lvs' in request.resource.data) || (request.resource.data.lvs is map && request.resource.data.lvs.size() <= 100));
     }
 
     // Trade offers. They can't be deleted, and the players and Glints in an offer can't be changed after it's sent.
-    // giveLv is the level of the offered copy. getLv is the level of the copy given back, set when the offer is accepted.
+    // giveLv is the level of the offered copy, and wantLv the level of the copy asked for.
+    // getLv is the level of the copy given back, set when the offer is accepted.
     match /trades/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'give', 'get', 'giveLv', 'status', 'fromDone', 'created', 'updated'])
+      allow create: if request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'give', 'get', 'giveLv', 'wantLv', 'status', 'fromDone', 'created', 'updated'])
+        && (!('wantLv' in request.resource.data) || (request.resource.data.wantLv is int && request.resource.data.wantLv >= 1 && request.resource.data.wantLv <= 99))
         && request.resource.data.from is string
         && request.resource.data.to is string
         && request.resource.data.from != request.resource.data.to

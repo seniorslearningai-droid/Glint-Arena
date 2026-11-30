@@ -1458,17 +1458,28 @@ const isDenied=e=>!!e&&/permission/i.test(String(e.code||e.message||''));
 // The level of the copy you set aside for an offer, kept on this device in case the offer doesn't carry it.
 const heldLv=tid=>(save.held&&save.held[tid])||1;
 
-// Share your name and which Glints you have, so family can choose what to ask for.
+// Try writing each version of the data in turn, until one is allowed. Newer versions carry extra details (like levels)
+// that older database rules refuse, so the game keeps working before the rules are updated.
+async function writeFirst(ref,versions){
+  const {F}=await fb();
+  for(let i=0;i<versions.length;i++){
+    try{await F.setDoc(ref,versions[i]);return}
+    catch(e){if(!isDenied(e)||i===versions.length-1)throw e}
+  }
+}
+// Share your name, which Glints you have and each copy's level, so family can choose what to ask for.
 async function tradeShare(){
-  const {F,db}=await fb();
-  await F.setDoc(F.doc(db,'players',save.player.key),{name:save.player.name,coll:save.coll,updated:F.serverTimestamp()});
+  const {F,db}=await fb(),base={name:save.player.name,coll:save.coll,updated:F.serverTimestamp()};
+  await writeFirst(F.doc(db,'players',save.player.key),[{...base,lvs:save.copies},base]);
 }
 async function tradePlayers(){
   const {F,db}=await fb(),s=await F.getDocs(F.collection(db,'players'));
   return s.docs.map(d=>{
-    const p=d.data()||{},coll={};
+    const p=d.data()||{},coll={},lvs={};
     if(p.coll&&typeof p.coll==='object')for(const [k,v] of Object.entries(p.coll))if(byId[k]&&v>0)coll[k]=v;
-    return {key:d.id,name:cleanName(p.name),coll};
+    // Each copy's level, if they've shared it (and it matches how many they have).
+    if(p.lvs&&typeof p.lvs==='object')for(const [k,v] of Object.entries(p.lvs))if(coll[k]&&Array.isArray(v)&&v.length===coll[k])lvs[k]=v.map(clampLv);
+    return {key:d.id,name:cleanName(p.name),coll,lvs};
   }).filter(p=>p.key!==save.player.key&&p.name).sort((a,b)=>a.name.localeCompare(b.name));
 }
 const tradeRows=s=>s.docs.map(d=>({id:d.id,...d.data()})).filter(t=>byId[t.give]&&byId[t.get]).sort((a,b)=>ms(b.created)-ms(a.created));
@@ -1528,17 +1539,28 @@ screens.trade=()=>{
   }
   if(!save.player)return tradeName();
   const me=save.player,t0=token,claiming=new Set();
-  // giveK: which of your copies you're offering. accK[offer id]: which copy you'd give when accepting.
-  const st={inc:[],mine:[],players:null,with:null,give:null,giveK:-1,get:null,accK:{},busy:false,msg:'',bad:false,loading:true};
+  // giveK: which of your copies you're offering. getK: which of their copies you'd like.
+  // accK[offer id]: which copy you'd give when accepting.
+  const st={inc:[],mine:[],players:null,with:null,give:null,giveK:-1,get:null,getK:-1,accK:{},busy:false,msg:'',bad:false,loading:true};
   const say=(m,bad=false)=>{st.msg=m;st.bad=bad;render()};
   const fail=e=>{console.error(e);say(e&&e.friendly?esc(e.message):'Could not reach the trading database. Check your internet connection and try again.',true)};
   const side=(id,label,lv)=>{const c=byId[id];return `<div class="tside"><small>${label}</small><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${lv?`<span class="lvtag">Lv ${lv}</span>`:''}</div>`};
   // A valid copy number for a Glint you own: the one asked for, or else your lowest-level spare.
   const copyK=(id,k)=>k>=0&&k<(save.copies[id]||[]).length?k:spareCopy(id);
   const lvAt=(id,k)=>(save.copies[id]||[])[k]||1;
-  // Buttons to choose one of your copies, strongest first (attr builds each button's data attribute).
-  const copyPick=(id,sel,attr)=>`<div class="tcopies">${(save.copies[id]||[]).map((lv,k)=>({lv,k})).sort((a,b)=>b.lv-a.lv||a.k-b.k)
-    .map(({lv,k})=>`<button class="ghost tiny ${k===sel?'primary':''}" ${attr(k)} aria-pressed="${k===sel}">Lv ${lv}${k===(save.pick[id]|0)?' · chosen':''}</button>`).join('')}</div>`;
+  // Buttons to choose one copy from a list of levels, strongest first (attr builds each button's data attribute;
+  // chosen marks the copy that battles for you).
+  const lvPick=(lvs,sel,attr,chosen=-1)=>`<div class="tcopies">${lvs.map((lv,k)=>({lv,k})).sort((a,b)=>b.lv-a.lv||a.k-b.k)
+    .map(({lv,k})=>`<button class="ghost tiny ${k===sel?'primary':''}" ${attr(k)} aria-pressed="${k===sel}">Lv ${lv}${k===chosen?' · chosen':''}</button>`).join('')}</div>`;
+  const copyPick=(id,sel,attr)=>lvPick(save.copies[id]||[],sel,attr,save.pick[id]|0);
+  // The levels of another player's copies, if they've shared them.
+  const theirLvs=(p,id)=>(p&&p.lvs&&p.lvs[id])||null;
+  // A valid choice among their copies: the one you picked, or else their highest level.
+  const theirK=(p,id,k)=>{const l=theirLvs(p,id);if(!l)return -1;if(k>=0&&k<l.length)return k;let b=0;l.forEach((v,i)=>{if(v>l[b])b=i});return b};
+  // The copy an offer asks for: one of yours at the level they want (not your chosen one if another matches), or -1.
+  const askedK=t=>{if(!t.wantLv)return -1;const cs=save.copies[t.get]||[],p=save.pick[t.get]|0;let k=-1;cs.forEach((v,i)=>{if(v===t.wantLv&&(k<0||k===p))k=i});return k};
+  // Which copy you'd give when accepting: the one they asked for if you still have it, otherwise your choice.
+  const accIndex=t=>{const a=askedK(t);return a>=0?a:copyK(t.get,st.accK[t.id])};
   // `locked(id)` greys out Glints that can't be picked.
   const grid=(coll,sel,kind,markNew,locked=()=>false)=>`<div class="tgrid">${DEX_SORTED.filter(c=>coll[c.id]>0).map(c=>`<button class="tg ${sel===c.id?'on':''}" data-${kind}="${c.id}" aria-pressed="${sel===c.id}" ${locked(c.id)?'disabled':''}>${markNew&&!save.coll[c.id]?'<span class="nw">NEW</span>':''}<span class="cnt">×${coll[c.id]}</span><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span></button>`).join('')}</div>`;
 
@@ -1552,18 +1574,21 @@ screens.trade=()=>{
     if(st.give)st.giveK=copyK(st.give,st.giveK);
     const canGive=Object.keys(save.coll).some(id=>byId[id]&&!keep3(id));
     const ready=who&&st.give&&st.get&&who.coll[st.get];
+    if(ready)st.getK=theirK(who,st.get,st.getK);
+    const wantLv=ready&&st.getK>=0?theirLvs(who,st.get)[st.getK]:0;
     app.innerHTML=`<div class="screen scroll trade">
       <div class="head"><button class="ghost" id="back">← Home</button><h2>Trade</h2><span class="you">You are <b>${esc(me.name)}</b></span></div>
       ${st.msg?`<div class="tmsg ${st.bad?'bad':''}" role="status">${st.msg}</div>`:''}
       <section class="tsec"><h3>Offers for you${st.inc.length?` (${st.inc.length})`:''}</h3>
-        ${st.loading?'<p class="hint">Loading…</p>':st.inc.length?st.inc.map(t=>{const has=save.coll[t.get]>0,full=kindsAfter(t.get,t.give)>=3,ok=has&&full,k=has?copyK(t.get,st.accK[t.id]):-1;return `<div class="toffer">${side(t.give,'You get',t.giveLv)}<div class="tarrow">⇄</div>${side(t.get,'You give',has?lvAt(t.get,k):0)}
-          <div class="tinfo"><span><b>${esc(t.fromName)}</b> would like to trade their ${t.giveLv?'Lv '+t.giveLv+' ':''}${byId[t.give].name} for your ${byId[t.get].name}.</span>
-          ${has&&save.coll[t.get]>1?`<span>Which of your ${byId[t.get].name}s will you give?</span>${copyPick(t.get,k,j=>`data-acck="${esc(t.id)}" data-k="${j}"`)}`:''}
+        ${st.loading?'<p class="hint">Loading…</p>':st.inc.length?st.inc.map(t=>{const has=save.coll[t.get]>0,full=kindsAfter(t.get,t.give)>=3,ok=has&&full,a=has?askedK(t):-1,k=has?accIndex(t):-1,many=save.coll[t.get]>1;return `<div class="toffer">${side(t.give,'You get',t.giveLv)}<div class="tarrow">⇄</div>${side(t.get,'You give',has?lvAt(t.get,k):0)}
+          <div class="tinfo"><span><b>${esc(t.fromName)}</b> would like to trade their ${t.giveLv?'Lv '+t.giveLv+' ':''}${byId[t.give].name} for your ${t.wantLv?'Lv '+t.wantLv+' ':''}${byId[t.get].name}.</span>
+          ${has&&t.wantLv&&a<0?`<span class="terr">They asked for your Lv ${t.wantLv} one, but you don't have one at that level now.${many?' Pick which one to give, or say no thanks.':''}</span>`:''}
+          ${has&&many&&a<0?`<span>Which of your ${byId[t.get].name}s will you give?</span>${copyPick(t.get,k,j=>`data-acck="${esc(t.id)}" data-k="${j}"`)}`:''}
           ${!has?`<span class="terr">You don't have a ${byId[t.get].name} right now.</span>`:!full?'<span class="terr">This would leave you fewer than 3 different Glints for your team.</span>':''}
           <div class="tbtns"><button class="ghost primary" data-acc="${esc(t.id)}" ${ok&&!st.busy?'':'disabled'}>Accept</button><button class="ghost" data-dec="${esc(t.id)}" ${st.busy?'disabled':''}>No thanks</button></div></div></div>`}).join(''):'<p class="hint">No offers right now.</p>'}
       </section>
       <section class="tsec"><h3>Your offers</h3>
-        ${open.length?open.map(t=>`<div class="toffer">${side(t.give,'You give',t.giveLv||heldLv(t.id))}<div class="tarrow">⇄</div>${side(t.get,'You get')}
+        ${open.length?open.map(t=>`<div class="toffer">${side(t.give,'You give',t.giveLv||heldLv(t.id))}<div class="tarrow">⇄</div>${side(t.get,'You get',t.wantLv)}
           <div class="tinfo"><span>Waiting for <b>${esc(t.toName)}</b> to answer. Your Lv ${t.giveLv||heldLv(t.id)} ${byId[t.give].name} is set aside until then.</span>
           <div class="tbtns"><button class="ghost" data-can="${esc(t.id)}" ${st.busy?'disabled':''}>Cancel offer</button></div></div></div>`).join(''):'<p class="hint">You have no offers waiting.</p>'}
       </section>
@@ -1575,7 +1600,9 @@ screens.trade=()=>{
           ${st.give&&save.coll[st.give]>1?`<div class="tstep">Which ${byId[st.give].name}? Its level goes with it.</div>${copyPick(st.give,st.giveK,k=>`data-givek="${k}"`)}`:''}
           <div class="tstep">3. You get from ${esc(who.name)}</div>
           ${Object.keys(who.coll).length?grid(who.coll,st.get,'get',true):`<p class="hint">${esc(who.name)} hasn't shared any Glints yet.</p>`}
-          <button class="ghost primary tsend" id="send" ${ready&&!st.busy?'':'disabled'}>${ready?`Offer my Lv ${lvAt(st.give,st.giveK)} ${byId[st.give].name} for ${esc(who.name)}'s ${byId[st.get].name}`:'Pick one to give and one to get'}</button>`:''}
+          ${st.get&&who.coll[st.get]>1?(theirLvs(who,st.get)?`<div class="tstep">Which of ${esc(who.name)}'s ${byId[st.get].name}s would you like?</div>${lvPick(theirLvs(who,st.get),st.getK,k=>`data-getk="${k}"`)}`
+            :`<p class="hint">${esc(who.name)} will pick which ${byId[st.get].name} to send.</p>`):''}
+          <button class="ghost primary tsend" id="send" ${ready&&!st.busy?'':'disabled'}>${ready?`Offer my Lv ${lvAt(st.give,st.giveK)} ${byId[st.give].name} for ${esc(who.name)}'s ${wantLv?'Lv '+wantLv+' ':''}${byId[st.get].name}`:'Pick one to give and one to get'}</button>`:''}
       </section>
       <p class="keys">Traded Glints keep their level. Each device keeps its own collection.<br>
         Not ${esc(me.name)}? <button class="linkbtn" id="rename" ${open.length?'disabled':''}>Change name</button>${open.length?' (cancel your offers first)':''}</p>
@@ -1583,11 +1610,12 @@ screens.trade=()=>{
     const scr=app.querySelector('.trade');if(scr)scr.scrollTop=y;
     back();
     $('#reload').onclick=()=>{sfx.tap();loadPlayers()};
-    app.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{sfx.tap();st.with=b.dataset.who;st.get=null;render()});
+    app.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{sfx.tap();st.with=b.dataset.who;st.get=null;st.getK=-1;render()});
+    app.querySelectorAll('[data-getk]').forEach(b=>b.onclick=()=>{sfx.tap();st.getK=+b.dataset.getk;render()});
     app.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>{sfx.tap();st.give=b.dataset.give;st.giveK=spareCopy(st.give);render()});
     app.querySelectorAll('[data-givek]').forEach(b=>b.onclick=()=>{sfx.tap();st.giveK=+b.dataset.givek;render()});
     app.querySelectorAll('[data-acck]').forEach(b=>b.onclick=()=>{sfx.tap();st.accK[b.dataset.acck]=+b.dataset.k;render()});
-    app.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{sfx.tap();st.get=b.dataset.get;render()});
+    app.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{sfx.tap();st.get=b.dataset.get;st.getK=-1;render()});
     const send=$('#send');if(send)send.onclick=sendOffer;
     app.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>accept(st.inc.find(t=>t.id===b.dataset.acc)));
     app.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>decline(st.inc.find(t=>t.id===b.dataset.dec)));
@@ -1609,18 +1637,20 @@ screens.trade=()=>{
     if(!save.coll[give])throw oops(`You don't have a ${byId[give].name} any more.`);
     if(kindsAfter(give)<3)throw oops('Your team always needs 3 different Glints, so you can\'t trade that one right now.');
     const k=copyK(give,st.giveK),giveLv=lvAt(give,k);
+    // The level of the copy of theirs you'd like (if they've shared their levels).
+    const gk=theirK(who,get,st.getK),wantLv=gk>=0?theirLvs(who,get)[gk]:0;
     const {F,db}=await fb(),ref=F.doc(F.collection(db,'trades'));
     const offer={from:me.key,fromName:me.name,to:who.key,toName:who.name,give,get,status:'open',fromDone:false,created:F.serverTimestamp(),updated:F.serverTimestamp()};
-    try{await F.setDoc(ref,{...offer,giveLv})}catch(e){if(!isDenied(e))throw e;await F.setDoc(ref,offer)}
+    await writeFirst(ref,[wantLv?{...offer,giveLv,wantLv}:{...offer,giveLv},{...offer,giveLv},offer]);
     // Set your Glint aside while you wait, so it can't be traded twice, and remember its level.
     giveGlint(give,k);(save.held=save.held||{})[ref.id]=giveLv;persist();share();
-    st.give=null;st.giveK=-1;st.get=null;
+    st.give=null;st.giveK=-1;st.get=null;st.getK=-1;
     st.msg=`Offer sent! ${esc(who.name)} will see it the next time they open Trade.`;
   });
   const accept=t=>t&&act(async()=>{
     if(!save.coll[t.get])throw oops(`You don't have a ${byId[t.get].name} right now.`);
     if(kindsAfter(t.get,t.give)<3)throw oops('This trade would leave you fewer than 3 different Glints for your team.');
-    const k=copyK(t.get,st.accK[t.id]),getLv=lvAt(t.get,k);
+    const k=accIndex(t),getLv=lvAt(t.get,k);
     try{await setTradeStatus(t,'accepted',{getLv})}catch(e){if(!isDenied(e))throw e;await setTradeStatus(t,'accepted')}
     giveGlint(t.get,k);const lv=t.giveLv||1,isNew=getGlint(t.give,lv);persist();share();
     st.inc=st.inc.filter(x=>x.id!==t.id);
