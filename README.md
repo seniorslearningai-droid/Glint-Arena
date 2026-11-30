@@ -17,6 +17,7 @@ All the creatures, names and art in this game are original.
 - **Try again:** after losing a battle, replay the same squad.
 - **Free Box:** every battle adds one Free Box, and unopened ones are saved up. Each one opens for a free 2★–3★ card, with a rare 5★ (8%) and a super-rare 6★ boss card (2%).
 - **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then a new boss is picked at random, with every boss equally likely.
+- **Battle family:** challenge a family member to a live battle, your team against theirs (both of you need the game open). Requests show up on the home screen and the Wild squads screen. Each round starts with a first-strike race: whoever first stops the marker in the small green zone strikes first, and you can try again straight away if you miss. Then you take turns: aim and mash to attack, time the ring to guard. The winner gets 40 coins, and the other player gets 15.
 - **Trade with family:** pick a player name (no password), then offer one of your Glints for one of theirs. If you have more than one, you choose which copy to give, and its level goes with it. They can accept or say no thanks. Your Glint is set aside while you wait, and comes back if they say no or you cancel. You always keep at least 3 different Glints, so your team stays full.
 
 Space or Enter works as the big button.

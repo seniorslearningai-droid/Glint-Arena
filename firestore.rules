@@ -47,6 +47,23 @@ service cloud.firestore {
         );
     }
 
+    // Live family battles. A request starts as 'invited'. The other player accepts ('active') or says no
+    // ('declined'), or the sender cancels. During the battle, both players' games update the round, the first
+    // strike, attacks, guards and health. A finished battle ('done') can't be changed, and battles can't be deleted.
+    match /battles/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'fromTeam', 'status', 'created', 'updated'])
+        && request.resource.data.from is string
+        && request.resource.data.to is string
+        && request.resource.data.from != request.resource.data.to
+        && request.resource.data.fromTeam is list
+        && request.resource.data.fromTeam.size() <= 3
+        && request.resource.data.status == 'invited';
+      allow update: if resource.data.status in ['invited', 'active']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toTeam', 'status', 'round', 'first', 'step', 'atk', 'grd', 'hits', 'hpA', 'hpB', 'winner', 'forfeit', 'updated'])
+        && request.resource.data.status in ['invited', 'declined', 'cancelled', 'active', 'done'];
+    }
+
     // Nothing else can be read or written.
     match /{document=**} {
       allow read, write: if false;

@@ -303,6 +303,14 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .tinfo .tbtns{justify-content:flex-start}
 .tpeople{display:flex;gap:8px;flex-wrap:wrap}
 .tcopies{display:flex;gap:6px;flex-wrap:wrap}
+/* ---------- Family battles ---------- */
+.dreqs{display:flex;flex-direction:column;gap:6px;width:100%;max-width:700px}
+.dreqs:empty{display:none}
+.dreq{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:linear-gradient(135deg,#3a1d4a,var(--panel2));border:2px solid var(--pink);border-radius:14px;padding:8px 12px;font-weight:800;text-align:left;box-shadow:0 0 16px rgba(255,79,139,.35)}
+.dteam{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.dwait{font-size:46px;animation:pulse 1s ease-in-out infinite}
+.vsname{position:absolute;right:10px;bottom:10px;z-index:3;background:rgba(10,16,30,.74);border:1px solid var(--line);border-radius:10px;font-size:12px;font-weight:800;padding:8px 10px}
+.sp.duelsp{border-color:var(--pink);background:linear-gradient(135deg,#3a1d4a,var(--panel) 70%)}
 .tcopies .ghost.tiny{margin-left:0;padding:4px 10px}
 .tstep{font-weight:900;font-size:14px}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
@@ -769,6 +777,10 @@ const CANCEL='cancel';
 const sleep=ms=>{const t=token;return new Promise((r,j)=>setTimeout(()=>t===token?r():j(CANCEL),ms))};
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const reanim=(el,cls)=>{if(!el)return;el.classList.remove(cls);void el.offsetWidth;el.classList.add(cls)};
+// Like requestAnimationFrame, but keeps timers running when the browser stops drawing the page
+// (a background tab or a covered window), which matters in live family battles where the other player keeps going.
+// Whichever comes first, the next drawn frame or a short timer, runs the step.
+const frame=f=>{let ran=false;const go=now=>{if(!ran){ran=true;f(now)}};requestAnimationFrame(go);setTimeout(()=>go(performance.now()),100)};
 // `leave` lets a screen clean up (for example stop listening for trades) when another screen opens.
 function go(screen,...a){token++;pressHandler=null;keyHandler=null;if(leave){const f=leave;leave=null;try{f()}catch(e){}}screens[screen](...a)}
 
@@ -788,6 +800,7 @@ screens.home=()=>{
   app.innerHTML=`<div class="screen home">
     <div class="logo" aria-label="Glint Arena"><span>GLINT</span><span>ARENA</span></div>
     <p class="tag">Battle wild Glints, mash the button to power up your attacks, and time your Star Capsule throw to catch them.</p>
+    <div class="dreqs" id="duelreq"></div>
     <div class="teamrow">${save.team.map(id=>`<figure>${art(byId[id])}<figcaption>${byId[id].name}</figcaption><small>Lv ${lvOf(id)}</small></figure>`).join('')}</div>
     <div class="homeplay">
       <button class="bigbtn live" id="big" aria-label="Battle">BATTLE</button>
@@ -797,7 +810,7 @@ screens.home=()=>{
         <span class="fb-sub">${ready?'Tap for a free card!<br><span class="stars">★★–★★★</span> · rare <span class="stars">★★★★★</span> or <span class="stars">★★★★★★</span>':'Battle to earn another'}</span>
       </button>
     </div>
-    <div class="homebtns"><button class="ghost" id="dexbtn">Team &amp; Collection · ${n}/${DEX.length} caught</button><button class="ghost" id="tradebtn">Trade with family</button></div>
+    <div class="homebtns"><button class="ghost" id="dexbtn">Team &amp; Collection · ${n}/${DEX.length} caught</button><button class="ghost" id="tradebtn">Trade with family</button><button class="ghost" id="duelbtn">⚔ Battle family</button></div>
     <ol class="how">
       <li><b>Speed roulette</b>Stop the marker in the green zone to strike first.</li>
       <li><b>Mash</b>Every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.</li>
@@ -810,7 +823,9 @@ screens.home=()=>{
   pressHandler=()=>{sfx.tap();go('choose')};
   $('#dexbtn').onclick=()=>go('dex');
   $('#tradebtn').onclick=()=>go('trade');
+  $('#duelbtn').onclick=()=>go('duel');
   $('#freebox').onclick=openFreeBox;
+  duelBanner(); // show battle requests from family
   // Show how many trade offers or answers are waiting.
   if(FIREBASE_CONFIG&&save.player){const t0=token;tradeNews().then(k=>{const b=$('#tradebtn');if(k&&t0===token&&b)b.innerHTML=`Trade with family · <b style="color:var(--gold)">${k} new</b>`}).catch(()=>{})}
 };
@@ -857,6 +872,7 @@ screens.choose=(squads=[rollWild(),rollWild(),rollWild()])=>{
   app.innerHTML=`<div class="screen scroll">
     <div class="head"><button class="ghost" id="back">← Home</button><h2>Wild squads appeared!</h2><button class="ghost" id="reroll">New set</button></div>
     <p class="hint">Every battle is 3 v 3. Pick a squad to battle. Team cards marked STRONG have the type advantage.</p>
+    <div class="dreqs" id="duelreq"></div>
     <details class="types"><summary>Type chart</summary><ul>${chart}</ul></details>
     <div class="picks">${squads.map((sq,i)=>`<button class="pick" data-i="${i}"><div class="squad">${sq.map(c=>`<div class="art">${art(c)}</div>`).join('')}</div>
       <div><h3>Squad ${i+1}</h3><div class="names">${sq.map(c=>c.name).join(' · ')}</div><div class="stars">${sq.map(c=>starStr(c.stars)).join(' · ')}</div>
@@ -864,10 +880,14 @@ screens.choose=(squads=[rollWild(),rollWild(),rollWild()])=>{
     <div class="special">
       <button class="sp boss" id="boss" ${unlocked?'':'disabled'}><span class="sp-arts"><span class="art">${art(BOSS)}</span></span>
         <span><b>Boss battle</b> <span class="stars">${starStr(6)}</span><small>${unlocked?`${BOSS.name} faces your whole team alone. You get one try: if it escapes, the next boss takes its place.`:`Win ${left} more battle${left===1?'':'s'} to unlock the next boss.`}</small></span></button>
+      <button class="sp duelsp" id="duelsp"><span class="sp-arts"><span class="art">${art(byId[save.team[0]]||DEX[0])}</span></span>
+        <span><b>⚔ Battle family</b><small>Challenge someone in your family to a live battle, your team against theirs.</small></span></button>
     </div>
   </div>`;
   $('#back').onclick=()=>go('home');
   $('#reroll').onclick=()=>go('choose');
+  $('#duelsp').onclick=()=>{sfx.tap();go('duel')};
+  duelBanner(); // show battle requests from family
   app.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{sfx.tap();battle(squads[+b.dataset.i],'squad')});
   $('#boss').onclick=()=>{if(unlocked){sfx.big();battle([BOSS],'boss')}};
   keyHandler=e=>{if(['1','2','3'].includes(e.key))battle(squads[+e.key-1],'squad')};
@@ -1026,8 +1046,8 @@ function speedRoulette(){
     msg('Stop the marker inside the <b style="color:var(--good)">green zone</b> to attack first.');
     btn('STOP!',true);
     const t0=performance.now();let pos=0,done=false;
-    const loop=now=>{if(t!==token||done)return;const p=((now-t0)/period)%2;pos=(p<1?p:2-p)*100;const mk=$('#mk');if(mk)mk.style.left=pos+'%';requestAnimationFrame(loop)};
-    requestAnimationFrame(loop);
+    const loop=now=>{if(t!==token||done)return;const p=((now-t0)/period)%2;pos=(p<1?p:2-p)*100;const mk=$('#mk');if(mk)mk.style.left=pos+'%';frame(loop)};
+    frame(loop);
     pressHandler=()=>{if(done)return;done=true;pressHandler=null;btn('…',false);const hit=pos>=zs&&pos<=zs+zw;
       const lbl=$('#ov .olabel');if(lbl){lbl.textContent=hit?'FIRST STRIKE!':'TOO SLOW!';lbl.style.color=hit?'var(--good)':'var(--bad)'}
       setTimeout(()=>{if(t===token){$('#ov').innerHTML='';res(hit)}},650)};
@@ -1069,8 +1089,8 @@ function mash(burst){
     pressHandler=()=>{n++;sfx.tap();const f=Math.min(1,n/need);const mb=$('#mb');if(mb)mb.style.width=f*100+'%';alive().forEach(i=>reanim($('#ca'+i),'lungeup'))};
     const loop=now=>{if(t!==token)return;const left=Math.max(0,dur-(now-t0));const mt=$('#mt');if(mt)mt.textContent=(left/1000).toFixed(1);
       if(left<=0){pressHandler=null;btn('…',false);setTimeout(()=>{if(t===token){$('#ov').innerHTML='';res(Math.min(1,n/need))}},250);return}
-      requestAnimationFrame(loop)};
-    requestAnimationFrame(loop);
+      frame(loop)};
+    frame(loop);
   });
 }
 
@@ -1120,8 +1140,8 @@ function guard(w){
       q==='miss'?sfx.bad():sfx.good();
       setTimeout(()=>{if(t===token){$('#ov').innerHTML='';res(q)}},450)};
     const loop=now=>{if(t!==token||done)return;const el=now-t0;s=2.6-2.3*(el/dur);const rm=$('#rm');if(rm)rm.style.transform=`scale(${Math.max(.05,s)})`;
-      if(el>=dur){finish('miss');return}requestAnimationFrame(loop)};
-    requestAnimationFrame(loop);
+      if(el>=dur){finish('miss');return}frame(loop)};
+    frame(loop);
     pressHandler=()=>{const d=Math.abs(s-1);finish(d<.13?'perfect':d<.35?'good':'miss')};
   });
 }
@@ -1662,15 +1682,15 @@ screens.trade=()=>{
   })();
 };
 
-// First visit to Trade: pick a player name (no password).
-function tradeName(){
-  const t0=token;
-  app.innerHTML=`<div class="screen scroll trade"><div class="head"><button class="ghost" id="back">← Home</button><h2>Trade</h2></div>
+// First visit to Trade or Battle family: pick a player name (no password). `next` is the screen to go to afterwards.
+function tradeName(next='trade'){
+  const t0=token,duel=next==='duel';
+  app.innerHTML=`<div class="screen scroll trade"><div class="head"><button class="ghost" id="back">← Home</button><h2>${duel?'Battle family':'Trade'}</h2></div>
     <section class="tsec tname"><h3>Pick your player name</h3>
-      <p class="hint">Your family sees this name when you trade. There's no password, so choose a name they'll know, like Nana or Sam.</p>
+      <p class="hint">Your family sees this name when you ${duel?'battle':'trade'}. There's no password, so choose a name they'll know, like Nana or Sam.</p>
       <input class="tin" id="pname" maxlength="16" autocomplete="off" placeholder="Your name" aria-label="Your player name">
       <p class="terr" id="perr" role="alert"></p>
-      <div class="tbtns" id="pbtns"><button class="ghost primary" id="pgo">Start trading</button></div>
+      <div class="tbtns" id="pbtns"><button class="ghost primary" id="pgo">${duel?'Start battling':'Start trading'}</button></div>
     </section></div>`;
   $('#back').onclick=()=>go('home');
   const inp=$('#pname'),err=$('#perr');
@@ -1678,7 +1698,7 @@ function tradeName(){
   const use=async(name,key)=>{
     save.player={name,key};persist();
     try{await tradeShare()}catch(e){console.error(e)}
-    if(token===t0)go('trade');
+    if(token===t0)go(next);
   };
   const submit=async()=>{
     const name=cleanName(inp.value);err.textContent='';
@@ -1691,7 +1711,7 @@ function tradeName(){
       const taken=cleanName(s.data().name)||name;
       $('#pbtns').innerHTML=`<p class="hint">Someone is already called <b>${esc(taken)}</b>. Is that you on another device?</p><button class="ghost primary" id="pyes">Yes, that's me</button><button class="ghost" id="pno">Pick another name</button>`;
       $('#pyes').onclick=()=>use(taken,nameKey(name));
-      $('#pno').onclick=()=>go('trade');
+      $('#pno').onclick=()=>go(next);
     }catch(e){
       console.error(e);
       if(token===t0){err.textContent='Could not reach the trading database. Check your internet connection and try again.';$('#pgo').disabled=false}
@@ -1700,6 +1720,364 @@ function tradeName(){
   $('#pgo').onclick=submit;
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit()}});
 }
+
+// ---------------- Family battles ----------------
+// Battle a family member live: both players need the game open at the same time.
+// Each battle is one document in the "battles" collection. Side 'a' sent the request and side 'b' accepted it.
+// Every round starts with a first-strike race: whoever first stops their marker in the small green zone attacks
+// first, and a miss can be retried straight away. Then each side attacks once: the attacker aims and mashes, the
+// defender guards, and the attacker's device works out the damage, so both screens always show the same thing.
+const DUEL_HP=1.3,DUEL_ZONE=8,DUEL_FRESH=15*60*1000,DUEL_WIN=40,DUEL_LOSE=15;
+const otherSide=s=>s==='a'?'b':'a';
+const hpKey=s=>s==='a'?'hpA':'hpB';
+const teamKey=s=>s==='a'?'fromTeam':'toTeam';
+// Your team as sent to a battle: the chosen copy of each team Glint, with its level.
+const duelTeam=()=>(fillTeam(),save.team).map(id=>({id,lv:lvOf(id)}));
+// A side's Glints with battle stats. They get a bit more health than in wild battles, so battles last a few rounds.
+const duelSquad=list=>(Array.isArray(list)?list:[]).filter(g=>g&&byId[g.id]).slice(0,3).map(g=>{
+  const c=byId[g.id],s=stats(c,clampLv(g.lv)),hp=Math.round(s.hp*DUEL_HP);return {...c,...s,hp,max:hp}});
+// Requests expire after 15 minutes.
+const freshInvite=d=>{const c=ms(d.created);return !c||Date.now()-c<DUEL_FRESH};
+// Battles need the "battles" part of firestore.rules. Without it the database refuses, so say what to do.
+const duelNeedsRules=e=>isDenied(e)?oops('Family battles need the updated database rules. Whoever looks after the game needs to publish the new firestore.rules in Firebase.'):e;
+async function duelDoc(id){const {F,db}=await fb();return {F,db,ref:F.doc(db,'battles',id)}}
+// Change a battle safely, one step at a time: fn gets the current battle and returns the changes (or null to skip).
+async function duelTx(id,fn){
+  const {F,db,ref}=await duelDoc(id);
+  return F.runTransaction(db,async tx=>{
+    const s=await tx.get(ref),d=s.exists()?s.data():null,ch=d&&fn(d);
+    if(!ch)return false;
+    tx.update(ref,{...ch,updated:F.serverTimestamp()});
+    return true;
+  }).catch(e=>{throw duelNeedsRules(e)});
+}
+// Accept a request: send your team and start the battle.
+async function duelAccept(id){
+  const team=duelTeam();
+  const ok=await duelTx(id,d=>d.status!=='invited'?null:{toTeam:team,status:'active',round:1,step:0,first:null,atk:null,grd:null,hits:null,winner:null,
+    hpA:duelSquad(d.fromTeam).map(g=>g.hp),hpB:duelSquad(team).map(g=>g.hp)});
+  if(!ok)throw oops('That battle request has gone.');
+  go('duelBattle',id,'b');
+}
+const duelAnswer=(id,status)=>duelTx(id,d=>d.status==='invited'?{status}:null);
+const reqHTML=(d,busy)=>`<div class="dreq"><span>⚔ <b>${esc(d.fromName)}</b> wants to battle you!</span><span class="tbtns"><button class="ghost primary" data-dacc="${esc(d.id)}" ${busy?'disabled':''}>Battle!</button><button class="ghost" data-ddec="${esc(d.id)}" ${busy?'disabled':''}>No thanks</button></span></div>`;
+const invitesFrom=s=>s.docs.map(d=>({id:d.id,...d.data()})).filter(freshInvite).sort((a,b)=>ms(b.created)-ms(a.created));
+
+// Battle requests for you, shown live at the top of the home and Wild squads screens.
+function duelBanner(){
+  if(!FIREBASE_CONFIG||!save.player)return;
+  const t0=token;
+  fb().then(({F,db})=>{
+    if(token!==t0)return;
+    const q=F.query(F.collection(db,'battles'),F.where('to','==',save.player.key),F.where('status','==','invited'));
+    const u=F.onSnapshot(q,s=>{
+      const el=document.getElementById('duelreq');if(token!==t0||!el)return;
+      el.innerHTML=invitesFrom(s).slice(0,2).map(d=>reqHTML(d)).join('');
+      el.querySelectorAll('[data-dacc]').forEach(b=>b.onclick=()=>{sfx.tap();b.disabled=true;
+        duelAccept(b.dataset.dacc).catch(e=>{console.error(e);b.disabled=false;el.insertAdjacentHTML('beforeend',`<p class="terr">${e&&e.friendly?esc(e.message):'Could not join that battle.'}</p>`)})});
+      el.querySelectorAll('[data-ddec]').forEach(b=>b.onclick=()=>{sfx.tap();duelAnswer(b.dataset.ddec,'declined').catch(e=>console.error(e))});
+    },e=>console.error(e));
+    const prev=leave;leave=()=>{u();if(prev)prev()};
+  }).catch(e=>console.error(e));
+}
+
+// The "Battle family" screen: requests for you, your team, and who you can challenge.
+screens.duel=()=>{
+  const back=()=>{$('#back').onclick=()=>go('home')};
+  if(!FIREBASE_CONFIG){
+    app.innerHTML=`<div class="screen scroll trade"><div class="head"><button class="ghost" id="back">← Home</button><h2>Battle family</h2></div>
+      <section class="tsec"><h3>Family battles aren't switched on yet</h3><p class="hint">They use the same free Firebase database as trading. The setup steps are in the game's README.</p></section></div>`;
+    return back();
+  }
+  if(!save.player)return tradeName('duel');
+  const me=save.player,t0=token,team=duelSquad(duelTeam());
+  const st={players:null,inc:[],msg:'',bad:false,busy:false};
+  const render=()=>{
+    if(token!==t0)return;
+    app.innerHTML=`<div class="screen scroll trade">
+      <div class="head"><button class="ghost" id="back">← Home</button><h2>Battle family</h2><span class="you">You are <b>${esc(me.name)}</b></span></div>
+      ${st.msg?`<div class="tmsg ${st.bad?'bad':''}" role="status">${st.msg}</div>`:''}
+      <section class="tsec"><h3>Battle requests for you</h3>
+        ${st.inc.length?st.inc.map(d=>reqHTML(d,st.busy)).join(''):'<p class="hint">No requests right now.</p>'}
+      </section>
+      <section class="tsec"><h3>Your team</h3>
+        <div class="dteam">${team.map(c=>`<div class="tside"><div class="art">${art(c)}</div><b>${c.name}</b><span class="lvtag">Lv ${c.lv}</span></div>`).join('')}</div>
+        <p class="hint">These battle for you. Change your team, or which copy battles, in Team &amp; Collection.</p>
+      </section>
+      <section class="tsec"><h3>Challenge someone</h3>
+        <div class="tstep">Who do you want to battle?<button class="ghost tiny" id="reload">↻ Refresh</button></div>
+        ${st.players===null?'<p class="hint">Loading family…</p>':st.players.length?`<div class="tpeople">${st.players.map(p=>`<button class="ghost" data-vs="${esc(p.key)}" ${st.busy?'disabled':''}>⚔ ${esc(p.name)}</button>`).join('')}</div>`:'<p class="hint">Nobody else is here yet. Ask your family to open Trade or Battle family and pick a name, then press Refresh.</p>'}
+        <p class="hint">They need the game open to see your request, and it lasts 15 minutes. In the battle, race to stop the marker in the small green zone first to strike first, then mash to attack and time your guard.</p>
+      </section>
+    </div>`;
+    back();
+    $('#reload').onclick=()=>{sfx.tap();loadPlayers()};
+    app.querySelectorAll('[data-vs]').forEach(b=>b.onclick=()=>challenge(st.players.find(p=>p.key===b.dataset.vs)));
+    app.querySelectorAll('[data-dacc]').forEach(b=>b.onclick=()=>act(()=>duelAccept(b.dataset.dacc)));
+    app.querySelectorAll('[data-ddec]').forEach(b=>b.onclick=()=>act(async()=>{await duelAnswer(b.dataset.ddec,'declined');st.msg='You said no thanks.'}));
+  };
+  const fail=e=>{console.error(e);st.msg=e&&e.friendly?esc(e.message):'Could not reach the battle database. Check your internet connection and try again.';st.bad=true;render()};
+  const act=async fn=>{if(st.busy)return;st.busy=true;st.msg='';st.bad=false;render();try{await fn()}catch(e){fail(e)}st.busy=false;render()};
+  const challenge=p=>p&&act(async()=>{
+    const {F,db}=await fb(),ref=F.doc(F.collection(db,'battles'));
+    try{await F.setDoc(ref,{from:me.key,fromName:me.name,to:p.key,toName:p.name,fromTeam:duelTeam(),status:'invited',created:F.serverTimestamp(),updated:F.serverTimestamp()})}
+    catch(e){throw duelNeedsRules(e)}
+    go('duelWait',ref.id,p.name);
+  });
+  const loadPlayers=async()=>{try{st.players=await tradePlayers();render()}catch(e){fail(e)}};
+  render();
+  (async()=>{
+    try{
+      const {F,db}=await fb();if(token!==t0)return;
+      const q=F.query(F.collection(db,'battles'),F.where('to','==',me.key),F.where('status','==','invited'));
+      const u=F.onSnapshot(q,s=>{st.inc=invitesFrom(s);render()},e=>fail(duelNeedsRules(e)));
+      leave=()=>u();
+      tradeShare().catch(e=>console.error(e));loadPlayers();
+    }catch(e){fail(e)}
+  })();
+};
+
+// Waiting for the other player to answer your request. Leaving this screen cancels the request.
+screens.duelWait=(id,toName)=>{
+  const t0=token,started=Date.now();let D=null,tick=0;
+  const cancel=()=>{if(!D||D.status==='invited')duelAnswer(id,'cancelled').catch(e=>console.error(e))};
+  const render=()=>{
+    if(token!==t0)return;
+    const name=esc(D?D.toName:toName||'them'),st=D&&D.status,late=Date.now()-started>DUEL_FRESH;
+    const body=st==='declined'?`<h3>${name} said no thanks</h3><p class="hint">Maybe next time!</p><div class="tbtns"><button class="ghost primary" id="again">Back to Battle family</button></div>`
+      :late||st==='cancelled'?`<h3>No answer from ${name}</h3><p class="hint">The request ran out. Try again when they have the game open.</p><div class="tbtns"><button class="ghost primary" id="again">Back to Battle family</button></div>`
+      :`<h3>Waiting for ${name}…</h3><div class="dwait" aria-hidden="true">⚔</div><p class="hint">${name} will see your battle request on their home screen. The battle starts as soon as they accept. Leaving this screen cancels the request.</p><div class="tbtns"><button class="ghost" id="cancel">Cancel request</button></div>`;
+    app.innerHTML=`<div class="screen scroll trade"><div class="head"><button class="ghost" id="back">← Home</button><h2>Battle family</h2></div><section class="tsec tname">${body}</section></div>`;
+    $('#back').onclick=()=>{cancel();go('home')};
+    const a=$('#again');if(a)a.onclick=()=>go('duel');
+    const c=$('#cancel');if(c)c.onclick=()=>{cancel();go('duel')};
+    if(late&&st==='invited')cancel();
+  };
+  render();
+  (async()=>{
+    try{
+      const {F,ref}=await duelDoc(id);if(token!==t0)return;
+      const u=F.onSnapshot(ref,s=>{if(token!==t0||!s.exists())return;D=s.data();if(D.status==='active'){go('duelBattle',id,'a');return}render()},e=>console.error(e));
+      tick=setInterval(render,30000);
+      leave=()=>{u();clearInterval(tick);cancel()};
+    }catch(e){console.error(e)}
+  })();
+};
+
+// The live battle. side is 'a' (sent the request) or 'b' (accepted it).
+screens.duelBattle=(id,side)=>{
+  const t0=token,opp=otherSide(side),done=new Set();
+  let D=null,ready=false,running=false,again=false,ended=false,rou=null,oppName='Your opponent',leaveArmed=false;
+  app.innerHTML=`<div class="screen"><div class="tmsg">Joining the battle…</div></div>`;
+  const hpOf=s=>(D&&D[hpKey(s)])||[];
+  // Match the health bars to the battle document.
+  const sync=()=>{
+    B.team.forEach((c,i)=>{const h=hpOf(side)[i];if(typeof h==='number')c.hp=h});
+    B.wilds.forEach((w,i)=>{const h=hpOf(opp)[i];if(typeof h==='number')w.hp=h;const el=$('#wild'+i);if(el)el.classList.toggle('ko',w.hp<=0)});
+    bars();
+  };
+  const wait=t=>{msg(t);btn('WAIT',false)};
+  // Build the screen: the other player's team in the arena, yours below.
+  const setup=()=>{
+    ready=true;oppName=esc(side==='a'?D.toName:D.fromName);
+    B={mode:'duel',team:duelSquad(D[teamKey(side)]),wilds:duelSquad(D[teamKey(opp)]),tgt:0,star:0};
+    if(D.hits)done.add('hits:'+D.hits.r+':'+D.hits.s); // rejoining: don't replay an old attack
+    const multi=B.wilds.length>1;
+    app.innerHTML=`<div class="screen">
+      <div class="arena ${multi?'multi':''}" id="arena">
+        <div class="plates">${B.wilds.map((w,i)=>`<div class="plate"><span class="nm">${w.name}</span><span class="lvtag">Lv ${w.lv}</span><span class="stars">${starStr(w.stars)}</span>${chip(w.type)}
+          <div class="hpw"><div class="hpbar"><i id="whp${i}"></i></div><div class="hpnum" id="whpn${i}"></div></div></div>`).join('')}</div>
+        <button class="run" id="run">Leave</button>
+        <div class="vsname">vs <b>${oppName}</b></div>
+        <div class="floor"></div>
+        ${B.wilds.map((w,i)=>`<div class="wild w${i}" id="wild${i}" data-i="${i}"><div class="tmark">▼</div><div class="inner" id="wildIn${i}">${art(w)}</div></div>`).join('')}
+        <div class="overlay" id="ov"></div><div class="fxl" id="fx"></div>
+      </div>
+      <div class="team" id="team">${B.team.map((c,i)=>`<div class="card" id="c${i}" data-i="${i}">
+        <div class="top"><div class="art" id="ca${i}">${art(c)}</div><div class="meta"><b>${c.name}</b><span class="stars">${starStr(c.stars)} <span class="lvtag">Lv ${c.lv}</span></span>${chip(c.type)}</div></div>
+        <div class="hpbar"><i id="hp${i}"></i></div><div class="hpnum" id="hpn${i}"></div>${effTag(c)}</div>`).join('')}</div>
+      <div class="deck" id="deck"><div class="info"><div class="msg" id="msg" aria-live="polite"></div>
+        <div class="gw" style="display:none">STAR<div class="gauge" id="gauge"><i id="star"></i></div></div><div class="rbtns" id="cx"></div></div>
+        <button class="bigbtn idle" id="big">READY</button></div>
+    </div>`;
+    $('#run').onclick=leaveBattle;
+    msg(`Battle against <b>${oppName}</b>! Get ready…`);
+  };
+  // First-strike race: stop the marker in the small green zone. A miss can be retried straight away.
+  // Both players see the same zone, picked from the battle and round.
+  const stopRou=()=>{if(rou){rou.live=false;rou=null;pressHandler=null;const o=$('#ov');if(o)o.innerHTML=''}};
+  const startRou=r=>{
+    stopRou();
+    const R=rng(seedOf(id+':'+r)),zw=DUEL_ZONE,zs=6+R()*(88-zw),period=900,t1=performance.now(),me={r,live:true,claiming:false};
+    let pos=0,reset=0;
+    $('#ov').innerHTML=`<div class="sbar"><div class="zone" style="left:${zs}%;width:${zw}%"></div><div class="mk" id="mk"></div></div><div class="olabel">FIRST STRIKE RACE</div>`;
+    msg(`Race <b>${oppName}</b>! Stop the marker in the small <b style="color:var(--good)">green zone</b> first to strike first. Missed? Try again straight away!`);
+    btn('STOP!',true);
+    const loop=now=>{if(!me.live||token!==t0)return;const p=((now-t1)/period)%2;pos=(p<1?p:2-p)*100;const mk=$('#mk');if(mk)mk.style.left=pos+'%';frame(loop)};
+    frame(loop);
+    pressHandler=()=>{
+      if(!me.live||me.claiming)return;
+      const lbl=$('#ov .olabel'),hit=pos>=zs&&pos<=zs+zw;
+      if(!hit){
+        sfx.bad();if(lbl){lbl.textContent='MISSED! TRY AGAIN!';lbl.style.color='var(--bad)'}
+        clearTimeout(reset);reset=setTimeout(()=>{const l=$('#ov .olabel');if(me.live&&l){l.textContent='FIRST STRIKE RACE';l.style.color=''}},600);
+        return;
+      }
+      me.claiming=true;sfx.good();if(lbl){lbl.textContent='HIT!';lbl.style.color='var(--good)'}
+      duelTx(id,d=>d.status==='active'&&d.round===r&&d.step===0&&!d.first?{first:side,step:1,atk:null,grd:null}:null)
+        .catch(e=>console.error(e)).finally(()=>{me.claiming=false});
+    };
+    rou=me;
+  };
+  // Aim at one of the other player's Glints.
+  const aim=()=>new Promise(res=>{
+    const multi=aliveW().length>1;
+    const teamScore=wi=>alive().reduce((s,i)=>s+B.team[i].atk*mult(B.team[i].type,B.wilds[wi].type),0);
+    if(!(B.wilds[B.tgt]&&B.wilds[B.tgt].hp>0))B.tgt=aliveW().sort((x,y)=>(teamScore(y)-teamScore(x))||(B.wilds[x].hp-B.wilds[y].hp))[0];
+    const mark=()=>{
+      B.wilds.forEach((w,i)=>{const el=$('#wild'+i);if(el){el.classList.toggle('target',multi&&i===B.tgt);el.classList.toggle('pickable',multi&&w.hp>0)}});
+      msg(multi?`<b>Your turn!</b> Tap one of ${oppName}'s Glints to aim your team, then press <b>GO!</b> Target: <b>${B.wilds[B.tgt].name}</b>`
+        :`<b>Your turn!</b> Your team is ready to attack <b>${B.wilds[B.tgt].name}</b>! Press <b>GO!</b>`);
+    };
+    mark();btn('GO!',true);
+    const pick=i=>{if(multi&&B.wilds[i]&&B.wilds[i].hp>0){B.tgt=i;sfx.tap();mark()}};
+    if(multi)B.wilds.forEach((w,i)=>{const el=$('#wild'+i);if(el)el.onclick=()=>pick(i)});
+    keyHandler=e=>{if(['1','2','3'].includes(e.key))pick(+e.key-1)};
+    pressHandler=()=>{pressHandler=null;keyHandler=null;
+      B.wilds.forEach((w,i)=>{const el=$('#wild'+i);if(el){el.onclick=null;el.classList.remove('pickable','target')}});
+      res(B.tgt)};
+  });
+  // Your attack: aim, then mash. The power is sent so the other player can guard against it.
+  const myAttack=async(r,s)=>{
+    const target=await aim();
+    msg('Your team gets ready to attack! Mash the button!');
+    const power=await mash(false);
+    msg(power>=1?'<b>Full power!</b>':power<.4?'Weak charge…':'Charged up!');
+    await duelTx(id,d=>d.status==='active'&&d.round===r&&d.step===s&&!d.atk?{atk:{r,s,target,power:Math.round(power*100)/100}}:null);
+  };
+  // Their attack: guard with the ring, then send how well you guarded.
+  const myGuard=async(r,s)=>{
+    const ti=Math.min(Math.max(0,D.atk.target|0),B.team.length-1),tg=B.team[ti];
+    msg(`<b>${oppName}</b>'s team attacks your <b>${tg.name}</b>! Press when the rings line up!`);
+    const card=$('#c'+ti);if(card)card.classList.add('sel');
+    await sleep(400);
+    const q=await guard({stars:Math.max(1,...aliveW().map(i=>B.wilds[i].stars))});
+    if(card)card.classList.remove('sel');
+    await duelTx(id,d=>d.status==='active'&&d.round===r&&d.step===s&&d.atk&&!d.grd?{grd:{r,s,q}}:null);
+  };
+  // After the guard, the attacker's device works out every hit and moves the battle on.
+  const resolve=(r,s)=>duelTx(id,d=>{
+    if(d.status!=='active'||d.round!==r||d.step!==s||!d.atk||!d.grd||(d.hits&&d.hits.r===r&&d.hits.s===s))return null;
+    const mine=duelSquad(d[teamKey(side)]),theirs=duelSquad(d[teamKey(opp)]),myH=d[hpKey(side)]||[],def=[...(d[hpKey(opp)]||[])];
+    const g={perfect:.25,good:.6,miss:1}[d.grd.q]??1,list=[];
+    let t=Math.min(Math.max(0,d.atk.target|0),def.length-1);
+    mine.forEach((c,i)=>{
+      if(!(myH[i]>0)||def.every(h=>h<=0))return;
+      if(!(def[t]>0))t=def.findIndex(h=>h>0);
+      const w=theirs[t],m=mult(c.type,w.type),crit=Math.random()<.1;
+      const dmg=Math.max(1,Math.round(c.atk*(0.6+d.atk.power*1.2)*m*g*(crit?1.5:1)*rnd(.92,1.08)));
+      def[t]=Math.max(0,def[t]-dmg);list.push({i,t,dmg,crit});
+    });
+    const ch={hits:{r,s,by:side,q:d.grd.q,list},[hpKey(opp)]:def};
+    if(def.every(h=>h<=0))Object.assign(ch,{status:'done',winner:side});
+    else if(s===1)Object.assign(ch,{step:2,atk:null,grd:null});
+    else Object.assign(ch,{round:r+1,step:0,first:null,atk:null,grd:null});
+    return ch;
+  });
+  // Show an attack on both screens, from the hits the attacker's device worked out.
+  const showHits=async h=>{
+    const mine=h.by===side,atk=mine?B.team:B.wilds,def=mine?B.wilds:B.team,list=h.list||[];
+    // The health bars start from before this attack.
+    def.forEach((w,t)=>{const cur=hpOf(mine?opp:side)[t];if(typeof cur==='number')w.hp=Math.min(w.max,cur+list.filter(x=>x.t===t).reduce((a,x)=>a+x.dmg,0))});
+    bars();
+    const gq={perfect:'PERFECT GUARD!',good:'Guarded!',miss:'No guard!'}[h.q]||'';
+    msg(mine?`${oppName}: ${gq}`:`You: ${gq}`);
+    await sleep(600);
+    for(const x of list){
+      const c=atk[x.i],w=def[x.t];if(!c||!w)continue;
+      const m=mult(c.type,w.type);
+      msg(`${mine?'Your':oppName+'\'s'} <b>${c.name}</b> used <b>${c.move}</b> on ${mine?oppName+'\'s':'your'} <b>${w.name}</b>!`
+        +(m>1?' <b style="color:var(--good)">Super effective!</b>':m<1?' Not very effective…':'')+(x.crit?' Critical hit!':''));
+      reanim(mine?$('#ca'+x.i):$('#wildIn'+x.i),mine?'lungeup':'lungedn');
+      await sleep(250);
+      const tEl=mine?$('#wild'+x.t):$('#c'+x.t);
+      boom(tEl,TYPES[c.type].m);sfx.hit();reanim(mine?$('#wildIn'+x.t):tEl,'shake');
+      w.hp=Math.max(0,w.hp-x.dmg);pop(tEl,(x.crit?'CRIT ':'')+'-'+x.dmg,'#fff');bars();
+      await sleep(650);
+      if(w.hp<=0){
+        if(mine){const el=$('#wild'+x.t);if(el)el.classList.add('ko')}
+        msg(`${mine?oppName+'\'s':'Your'} <b>${w.name}</b> is worn out!`);mine?sfx.good():sfx.bad();
+        await sleep(800);
+      }
+    }
+    sync();
+  };
+  // The end: show who won and add coins (once per battle).
+  const finish=()=>{
+    if(ended)return;ended=true;stopRou();pressHandler=null;keyHandler=null;
+    const won=D.winner===side,quit=D.forfeit,paid=(save.duelPaid=save.duelPaid||{});let coins=0;
+    if(!paid[id]&&quit!==side){coins=won?DUEL_WIN:DUEL_LOSE;save.coins+=coins;paid[id]=1;const ks=Object.keys(paid);if(ks.length>40)delete paid[ks[0]];persist()}
+    const text=quit===side?'You left the battle.':quit?`<b>${oppName}</b> left the battle, so <b>you win!</b>`:won?`<b>You win!</b> You beat ${oppName}'s team!`:`<b>${oppName}</b> wins this time. Good battle!`;
+    won?sfx.win():sfx.lose();
+    const r=$('#run');if(r)r.style.display='none';
+    const dk=$('#deck');if(!dk)return;
+    dk.innerHTML=`<div class="info"><div class="msg">${text}${coins?` <b style="color:var(--gold)">+${coins} coins</b> (you have ${save.coins}).`:''}</div>
+      <div class="rbtns"><button class="ghost" id="dagain">Battle family</button><button class="ghost" id="homeb">Home</button></div></div>
+      <button class="bigbtn live" id="big">HOME</button>`;
+    $('#dagain').onclick=()=>go('duel');$('#homeb').onclick=()=>go('home');
+    pressHandler=()=>{sfx.tap();go('home')};
+  };
+  // Leave (tap twice): the other player wins.
+  const leaveBattle=async()=>{
+    if(ended||!D||D.status!=='active'){go('home');return}
+    const r=$('#run');
+    if(!leaveArmed){leaveArmed=true;if(r)r.textContent='Leave? Tap again';setTimeout(()=>{leaveArmed=false;const r2=$('#run');if(r2&&!ended)r2.textContent='Leave'},2500);return}
+    try{await duelTx(id,d=>d.status==='active'?{status:'done',winner:opp,forfeit:side}:null)}catch(e){console.error(e)}
+    go('home');
+  };
+  // One step of the battle, decided by the battle document. Returns true if there may be more to do right away.
+  const stepOnce=async()=>{
+    if(!D)return false;
+    if(!ready)setup();
+    const r=D.round,s=D.step;
+    if(D.hits&&!done.has('hits:'+D.hits.r+':'+D.hits.s)){done.add('hits:'+D.hits.r+':'+D.hits.s);stopRou();await showHits(D.hits);return true}
+    sync();
+    if(D.status==='done'){finish();return false}
+    if(D.status!=='active'){wait('This battle has ended.');return false}
+    if(s===0){if(!rou||rou.r!==r)startRou(r);return false}
+    if(!done.has('first:'+r)){
+      done.add('first:'+r);stopRou();
+      const mine=D.first===side;
+      msg(mine?'<b>You strike first!</b>':`<b>${oppName}</b> strikes first!`);mine?sfx.good():sfx.bad();btn('…',false);
+      await sleep(900);return true;
+    }
+    const atkSide=s===1?D.first:otherSide(D.first),key=r+':'+s;
+    if(atkSide===side){
+      if(!D.atk){if(done.has('atk:'+key))return false;done.add('atk:'+key);await myAttack(r,s);return true}
+      if(!D.grd){wait(`Waiting for <b>${oppName}</b> to guard…`);return false}
+      if(!done.has('res:'+key)){done.add('res:'+key);await resolve(r,s);return true}
+      return false;
+    }
+    if(!D.atk){wait(`<b>${oppName}</b>'s team is getting ready to attack…`);return false}
+    if(!D.grd&&!done.has('grd:'+key)){done.add('grd:'+key);await myGuard(r,s);return true}
+    wait(`<b>${oppName}</b>'s team is attacking…`);return false;
+  };
+  // Run steps one at a time, and check again whenever the battle document changes.
+  const kick=async()=>{
+    again=true;if(running)return;running=true;
+    try{while(again&&token===t0&&!ended){again=false;while(token===t0&&!ended&&await stepOnce()){}}}
+    catch(e){if(e!==CANCEL){console.error(e);if(token===t0)msg(e&&e.friendly?esc(e.message):'Something went wrong with the battle connection.')}}
+    running=false;
+  };
+  (async()=>{
+    try{
+      const {F,ref}=await duelDoc(id);if(token!==t0)return;
+      const u=F.onSnapshot(ref,s=>{if(token!==t0)return;if(!s.exists()){msg('This battle is gone.');return}D=s.data();kick()},
+        e=>{console.error(e);if(token===t0&&$('#msg'))msg('Lost the connection to the battle.')});
+      leave=()=>{u();stopRou()};
+    }catch(e){console.error(e)}
+  })();
+};
 
 go('home');
 })();
