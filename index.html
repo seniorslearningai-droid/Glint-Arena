@@ -404,13 +404,18 @@ const DEX=[
   {id:'stormfinch',name:'Stormfinch',type:'gale',stars:4,body:'tall',ears:'tuft',spd:11,move:'Storm Swoop',wings:true},
   // Night Glints
   {id:'noxling',name:'Noxling',type:'night',stars:1,body:'round',ears:'bat',spd:7,move:'Night Nibble',look:{eyes:'big',crestKind:'type',tailKind:'type'}},
+  {id:'gloamoth',name:'Gloamoth',type:'night',stars:2,body:'round',ears:'antenna',spd:8,move:'Moon Dust',wings:true},
+  {id:'nyxpaw',name:'Nyxpaw',type:'night',stars:3,body:'tall',ears:'cat',spd:8,move:'Shadow Swipe',look:{shape:'egg',eyes:'round',pattern:'mask',crestKind:'type'}},
+  {id:'moonhowl',name:'Moonhowl',type:'night',stars:4,body:'wide',ears:'cat',spd:7,move:'Lunar Howl'},
+  {id:'eclipsar',name:'Eclipsar',type:'night',stars:5,body:'tall',ears:'horns',spd:9,move:'Eclipse Wave',wings:true,look:{crestKind:'type'}},
   {id:'celestara',name:'Celestara',type:'frost',stars:6,body:'tall',ears:'horns',spd:10,move:'Nova Crown',boss:true},
   {id:'pyromane',name:'Pyromane',type:'blaze',stars:6,body:'wide',ears:'horns',spd:9,move:'Inferno Mane',boss:true},
   {id:'abyssion',name:'Abyssion',type:'tide',stars:6,body:'tall',ears:'fins',spd:8,move:'Abyss Surge',boss:true},
   {id:'sylvanox',name:'Sylvanox',type:'leaf',stars:6,body:'wide',ears:'bunny',spd:8,move:'Ancient Grove',boss:true},
   {id:'voltanor',name:'Voltanor',type:'volt',stars:6,body:'tall',ears:'bolt',spd:11,move:'Storm Crown',boss:true},
   {id:'terragrim',name:'Terragrim',type:'stone',stars:6,body:'wide',ears:'cat',spd:7,move:'Tectonic Roar',boss:true},
-  {id:'skyrannox',name:'Skyrannox',type:'gale',stars:6,body:'wide',ears:'horns',spd:12,move:'Hurricane Crown',boss:true,wings:true}
+  {id:'skyrannox',name:'Skyrannox',type:'gale',stars:6,body:'wide',ears:'horns',spd:12,move:'Hurricane Crown',boss:true,wings:true},
+  {id:'nocturion',name:'Nocturion',type:'night',stars:6,body:'tall',ears:'bat',spd:10,move:'Endless Night',boss:true,wings:true,look:{hue:-6,light:-5,crestKind:'type',tailKind:'type'}}
 ];
 const byId=Object.fromEntries(DEX.map(c=>[c.id,c]));
 // Collection order: grouped by type, then bosses last within each type, then by stars.
