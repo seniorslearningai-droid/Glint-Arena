@@ -8,15 +8,16 @@ All the creatures, names and art in this game are original.
 
 - **Speed roulette:** stop the marker in the green zone to attack first.
 - **Team:** you always battle with exactly 3 Glints. In Team & Collection, tap a team Glint, then tap another Glint to swap it in.
+- **More than one of a Glint:** every copy has its own level. Tap a Glint you have more than one of to see them all, choose which one battles, and level up any of them.
 - **Mash:** every battle is 3 v 3. Aim at a wild Glint, then mash so your whole team hits harder.
 - **Guard:** press when the red ring meets the green ring.
 - **Catch:** you get one Star Capsule for each wild Glint. Stop the star wheel first: a purple star always catches the Glint, a black star makes it hard to escape (at least 85% catch chance), blue adds a little and red adds nothing. Red is the most common (40%), then black (30%), blue (20%) and purple (10%). Gold Capsules catch better, and **Skip catching** lets the rest go.
-- **Levels and coins:** wild Glints are Lv 10, and bosses are Lv 20. Caught Glints usually start at Lv 1, with a 10% chance of Lv 2 and a 5% chance of Lv 3. Catching a Glint you already have at a higher level raises your level for that kind. Every battle earns coins (more for wins), which you spend in Team & Collection to level Glints up, up to Lv 10. Higher-star Glints cost more coins to level up.
+- **Levels and coins:** wild Glints are Lv 10, and bosses are Lv 20. Caught Glints usually start at Lv 1, with a 10% chance of Lv 2 and a 5% chance of Lv 3. A catch that's stronger than the copy you chose becomes the one that battles. Every battle earns coins (more for wins), which you spend in Team & Collection to level Glints up, up to Lv 10. Higher-star Glints cost more coins to level up.
 - **Card Shop:** after you beat a wild squad, a little 3D shop appears and its card machine prints a card for every Glint you caught.
 - **Try again:** after losing a battle, replay the same squad.
 - **Free Box:** every battle adds one Free Box, and unopened ones are saved up. Each one opens for a free 2★–3★ card, with a rare 5★ (8%) and a super-rare 6★ boss card (2%).
 - **Bosses:** win 5 battles to unlock a 6★ boss. You get one try, then a new boss is picked at random, with every boss equally likely.
-- **Trade with family:** pick a player name (no password), then offer one of your Glints for one of theirs. They can accept or say no thanks. Your Glint is set aside while you wait, and comes back if they say no or you cancel. You always keep at least 3 different Glints, so your team stays full.
+- **Trade with family:** pick a player name (no password), then offer one of your Glints for one of theirs. If you have more than one, you choose which copy to give, and its level goes with it. They can accept or say no thanks. Your Glint is set aside while you wait, and comes back if they say no or you cancel. You always keep at least 3 different Glints, so your team stays full.
 
 Space or Enter works as the big button.
 

@@ -130,6 +130,22 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .lvmax{margin-top:4px;font-size:11px;font-weight:900;color:var(--gold)}
 .lvtag{font-size:10px;font-weight:900;color:var(--fg);background:rgba(255,255,255,.12);border-radius:6px;padding:1px 5px;white-space:nowrap}
 .dcard .cnt{position:absolute;top:6px;right:8px;font-size:11px;color:var(--muted);font-weight:900}
+.dcard .cnt.multi{color:var(--gold)}
+/* Panel listing every copy of a Glint, each with its own level */
+.cov{position:fixed;inset:0;z-index:50;background:rgba(5,9,18,.82);display:flex;align-items:center;justify-content:center;padding:16px}
+.cbox{width:min(440px,100%);max-height:88vh;overflow-y:auto;background:var(--panel);border:2px solid var(--gold-d);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.chead{display:flex;align-items:center;gap:10px}
+.chead .art{width:64px;flex:none}
+.cti{flex:1;min-width:0}
+.cti h3{font-size:17px}
+.clist{display:flex;flex-direction:column;gap:6px}
+.crow{display:flex;align-items:center;gap:8px;background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:8px 10px}
+.crow.on{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,201,60,.22)}
+.clv{font-family:var(--display);font-size:16px;min-width:58px}
+.cpick{font-size:12px;font-weight:900;color:var(--gold)}
+.cup{margin-left:auto}
+.cup .lvup{width:auto;margin-top:0;padding:5px 8px}
+.cteam{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:800}
 .dcard .tm{position:absolute;top:6px;left:6px;font-size:10px;font-weight:900;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:1px 5px}
 
 /* ---------- Battle ---------- */
@@ -286,6 +302,8 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .tbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center}
 .tinfo .tbtns{justify-content:flex-start}
 .tpeople{display:flex;gap:8px;flex-wrap:wrap}
+.tcopies{display:flex;gap:6px;flex-wrap:wrap}
+.tcopies .ghost.tiny{margin-left:0;padding:4px 10px}
 .tstep{font-weight:900;font-size:14px}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .tg{position:relative;background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px}
@@ -650,7 +668,55 @@ if(typeof save.freeBoxes!=='number')save.freeBoxes=save.freeReady===false?0:1;
 delete save.freeReady;
 // Levels above the max (from older saves) are brought down to it.
 for(const k in save.lv)if(save.lv[k]>MAX_LV)save.lv[k]=MAX_LV;
-const lvOf=id=>save.lv[id]||1;
+// Every Glint you own is its own copy with its own level. save.copies[id] lists the levels of your copies
+// (as many as save.coll[id]), and save.pick[id] is the copy you chose: it battles when that Glint is on your team.
+// save.lv[id] mirrors the chosen copy's level for older versions of the game.
+const clampLv=v=>Math.max(1,Math.min(MAX_LV,Math.round(+v)||1));
+if(!save.copies||typeof save.copies!=='object')save.copies={};
+if(!save.pick||typeof save.pick!=='object')save.pick={};
+for(const id of Object.keys(save.coll)){
+  const n=save.coll[id]|0;
+  if(!byId[id]||n<=0)continue;
+  // Older saves had one level per kind, so every copy starts at that level.
+  let cs=Array.isArray(save.copies[id])?save.copies[id].map(clampLv):[];
+  while(cs.length<n)cs.push(clampLv(save.lv[id]||1));
+  save.copies[id]=cs.slice(0,n);
+  if(!(save.pick[id]>=0&&save.pick[id]<n))save.pick[id]=bestCopy(id);
+  syncLv(id);
+}
+for(const id of Object.keys(save.copies))if(!save.coll[id])delete save.copies[id];
+for(const id of Object.keys(save.pick))if(!save.coll[id])delete save.pick[id];
+// Level of the chosen copy of a Glint.
+function lvOf(id){const cs=save.copies[id];return cs&&cs.length?cs[Math.min(save.pick[id]|0,cs.length-1)]:1}
+function syncLv(id){if(save.copies[id]&&save.copies[id].length)save.lv[id]=lvOf(id);else delete save.lv[id]}
+// The highest-level copy, and the lowest-level one (not the chosen one if there's another).
+function bestCopy(id){const cs=save.copies[id]||[];let b=0;cs.forEach((v,i)=>{if(v>cs[b])b=i});return b}
+function spareCopy(id){const cs=save.copies[id]||[],p=save.pick[id]|0;let b=-1;cs.forEach((v,i)=>{if(i!==p&&(b<0||v<cs[b]))b=i});return b<0?p:b}
+// Add one copy at a level. Returns true if it's a new kind for you.
+function addCopy(id,lv=1){
+  const isNew=!save.coll[id];
+  save.coll[id]=(save.coll[id]||0)+1;
+  (save.copies[id]=save.copies[id]||[]).push(clampLv(lv));
+  if(isNew)save.pick[id]=0;
+  syncLv(id);
+  return isNew;
+}
+// Remove one copy (by its place in the list) and return its level. Losing your last one takes it off your team.
+function removeCopy(id,k){
+  const cs=save.copies[id];
+  if(!cs||!cs.length||!save.coll[id])return 0;
+  if(!(k>=0&&k<cs.length))k=spareCopy(id);
+  const lv=cs.splice(k,1)[0];
+  if(--save.coll[id]<=0||!cs.length){
+    delete save.coll[id];delete save.copies[id];delete save.pick[id];delete save.lv[id];
+    save.team=save.team.filter(x=>x!==id);fillTeam();
+    return lv;
+  }
+  const p=save.pick[id]|0;
+  if(k<p)save.pick[id]=p-1;else if(k===p)save.pick[id]=bestCopy(id);
+  syncLv(id);
+  return lv;
+}
 if(!save.boss)save.boss={idx:0,need:BOSS_UNLOCK,prog:Math.min(save.wins||0,BOSS_UNLOCK),fails:0};
 // One-time boss switch: rotate to the next boss and lock it until new wins are earned.
 if(!save.bossSwitch1){
@@ -757,8 +823,7 @@ function openFreeBox(){
   const tier=roll<.02?6:roll<.1?5:roll<.5?3:2;
   const pool=DEX.filter(c=>c.stars===tier);
   const c=pool[Math.floor(Math.random()*pool.length)];
-  const isNew=!save.coll[c.id];
-  save.coll[c.id]=(save.coll[c.id]||0)+1;
+  const isNew=addCopy(c.id,1);
   if(isNew&&save.team.length<3)save.team.push(c.id);
   const gotGold=Math.random()<.3;if(gotGold)save.gold++;
   save.freeBoxes--;persist();
@@ -767,7 +832,7 @@ function openFreeBox(){
     <div class="rflip">
       <div class="rback">${cap(false)}<span>FREE BOX</span></div>
       <div class="rfront"><div class="art">${art(c)}</div><h3>${c.name}</h3><div class="stars">${starStr(c.stars)}</div>${chip(c.type)}
-        <p>${tier===6?'<b style="color:var(--pink)">A 6-star card! Super lucky!</b><br>':tier===5?'<b style="color:var(--gold)">A 5-star card! Lucky!</b><br>':''}${isNew?'New to your collection'+(save.team.includes(c.id)?' and added to your team.':'.'):'Duplicate · now ×'+save.coll[c.id]}${gotGold?'<br><b style="color:var(--gold)">Bonus: +1 Gold Capsule!</b>':''}</p>
+        <p>${tier===6?'<b style="color:var(--pink)">A 6-star card! Super lucky!</b><br>':tier===5?'<b style="color:var(--gold)">A 5-star card! Lucky!</b><br>':''}${isNew?'New to your collection'+(save.team.includes(c.id)?' and added to your team.':'.'):'Another one at Lv 1 · now ×'+save.coll[c.id]}${gotGold?'<br><b style="color:var(--gold)">Bonus: +1 Gold Capsule!</b>':''}</p>
         <button class="ghost primary" id="rok">Nice!</button></div>
     </div></div>`;
   app.appendChild(ov);
@@ -809,31 +874,67 @@ screens.choose=(squads=[rollWild(),rollWild(),rollWild()])=>{
 };
 
 screens.dex=()=>{
-  let swapOut=null;
+  // openId: the Glint whose copies are shown in the panel (for Glints you have more than one of).
+  let swapOut=null,openId=null;
   fillTeam();persist();
+  const lvBtn=(id,lv,attr)=>{const cost=lvCost(lv,byId[id].stars);
+    return lv>=MAX_LV?'<span class="lvmax">Lv '+lv+' · MAX</span>':`<button class="lvup" ${attr} ${save.coins<cost?'disabled':''}>Lv ${lv} → ${lv+1} · ${cost} coins</button>`};
+  // Level up one copy (k is its place in the list).
+  const levelUp=(id,k)=>{
+    const cs=save.copies[id];if(!cs||!(k>=0&&k<cs.length))return;
+    const lv=cs[k],cost=lvCost(lv,byId[id].stars);
+    if(save.coins<cost||lv>=MAX_LV)return;
+    save.coins-=cost;cs[k]=lv+1;syncLv(id);sfx.good();persist();render();
+  };
+  // Put a Glint on the team, or pick a team Glint to swap out (then tap another Glint to swap it in).
+  const teamTap=id=>{
+    const i=save.team.indexOf(id);
+    if(i>=0){swapOut=swapOut===id?null:id}
+    else if(save.team.length<3){save.team.push(id)}
+    else{const k=swapOut?save.team.indexOf(swapOut):0;save.team[k]=id;swapOut=null}
+  };
+  // The panel listing every copy of one Glint, strongest first.
+  const panel=id=>{
+    const c=byId[id],cs=save.copies[id]||[],p=save.pick[id]|0,inT=save.team.includes(id);
+    const rows=cs.map((lv,k)=>({lv,k})).sort((a,b)=>b.lv-a.lv||a.k-b.k);
+    return `<div class="cov" id="cov"><div class="cbox" role="dialog" aria-label="Your ${c.name} copies">
+      <div class="chead"><div class="art">${art(c)}</div><div class="cti"><h3>${c.name} ×${cs.length}</h3><span class="stars">${starStr(c.stars)}</span> ${chip(c.type)}</div><button class="ghost" id="cclose" aria-label="Close">✕</button></div>
+      <p class="hint">Each one has its own level. Your chosen one is the one that battles when ${c.name} is on your team. You can level up any of them (you have <b style="color:var(--gold)">${save.coins} coins</b>).</p>
+      <div class="clist">${rows.map(({lv,k})=>`<div class="crow ${k===p?'on':''}"><span class="clv">Lv ${lv}</span>
+        ${k===p?'<span class="cpick">Chosen ✓</span>':`<button class="ghost tiny" data-pick="${k}">Choose</button>`}
+        <span class="cup">${lvBtn(id,lv,`data-up="${k}"`)}</span></div>`).join('')}</div>
+      <div class="cteam">${inT?`<span>On your team ✓</span><button class="ghost" id="cswap">${swapOut===id?'Keep it on the team':'Swap it out'}</button>`:`<span>Not on your team</span><button class="ghost primary" id="cjoin">Put on team</button>`}</div>
+    </div></div>`;
+  };
   const render=()=>{
+    const old=app.querySelector('.dex'),y=old?old.scrollTop:0;
     app.innerHTML=`<div class="screen">
       <div class="head"><button class="ghost" id="back">← Home</button><h2>Collection</h2><span class="stars" style="font-family:var(--display)">Team ${save.team.length}/3</span></div>
-      <p class="hint">Your team always battles with exactly 3 Glints. Tap a team Glint to pick it, then tap another Glint to swap it in. Spend coins to level up: you have <b style="color:var(--gold)">${save.coins} coins</b>.</p>
-      <div class="dex">${DEX_SORTED.map(c=>{const has=save.coll[c.id],inT=save.team.includes(c.id),lv=lvOf(c.id),cost=lvCost(lv,c.stars);
-        const up=!has?'':lv>=MAX_LV?'<span class="lvmax">Lv '+lv+' · MAX</span>':`<button class="lvup" data-id="${c.id}" ${save.coins<cost?'disabled':''}>Lv ${lv} → ${lv+1} · ${cost} coins</button>`;
-        return `<div class="dcard ${has?'':'unk'} ${inT?'inteam':''} ${swapOut===c.id?'swapsel':''}"><button class="dmain" data-id="${c.id}" ${has?'':'disabled'}>${inT?`<span class="tm">${swapOut===c.id?'SWAP OUT':'TEAM'}</span>`:''}${has?`<span class="cnt">×${has}</span>`:''}<div class="art">${art(c)}</div><b>${has?c.name:'???'}</b><span class="stars">${starStr(c.stars)}</span>${has?chip(c.type):''}</button>${up}</div>`}).join('')}</div>
-    </div>`;
+      <p class="hint">Your team always battles with exactly 3 Glints. Tap a team Glint to pick it, then tap another Glint to swap it in. Have more than one of a Glint? Tap it to see each one's level and choose which one battles. Spend coins to level up: you have <b style="color:var(--gold)">${save.coins} coins</b>.</p>
+      <div class="dex">${DEX_SORTED.map(c=>{const has=save.coll[c.id],inT=save.team.includes(c.id);
+        const up=has?lvBtn(c.id,lvOf(c.id),`data-id="${c.id}"`):'';
+        return `<div class="dcard ${has?'':'unk'} ${inT?'inteam':''} ${swapOut===c.id?'swapsel':''}"><button class="dmain" data-id="${c.id}" ${has?'':'disabled'}>${inT?`<span class="tm">${swapOut===c.id?'SWAP OUT':'TEAM'}</span>`:''}${has?`<span class="cnt ${has>1?'multi':''}">×${has}</span>`:''}<div class="art">${art(c)}</div><b>${has?c.name:'???'}</b><span class="stars">${starStr(c.stars)}</span>${has?chip(c.type):''}</button>${up}</div>`}).join('')}</div>
+    </div>${openId&&save.coll[openId]?panel(openId):''}`;
+    app.querySelector('.dex').scrollTop=y;
     $('#back').onclick=()=>go('home');
-    app.querySelectorAll('.lvup').forEach(b=>b.onclick=()=>{
-      const id=b.dataset.id,lv=lvOf(id),cost=lvCost(lv,byId[id].stars);
-      if(save.coins<cost||lv>=MAX_LV)return;
-      save.coins-=cost;save.lv[id]=lv+1;sfx.good();persist();
-      const y=app.querySelector('.dex').scrollTop;render();app.querySelector('.dex').scrollTop=y;
-    });
+    // The level-up button on a card levels up the chosen copy.
+    app.querySelectorAll('.dex .lvup').forEach(b=>b.onclick=()=>levelUp(b.dataset.id,save.pick[b.dataset.id]|0));
     app.querySelectorAll('.dmain:not([disabled])').forEach(b=>b.onclick=()=>{
-      const id=b.dataset.id,i=save.team.indexOf(id);
-      if(i>=0){swapOut=swapOut===id?null:id}
-      else if(save.team.length<3){save.team.push(id)}
-      else{const k=swapOut?save.team.indexOf(swapOut):0;save.team[k]=id;swapOut=null}
-      sfx.tap();persist();render();
+      const id=b.dataset.id;sfx.tap();
+      if(save.coll[id]>1){openId=id;render();return}
+      teamTap(id);persist();render();
     });
+    if(openId&&save.coll[openId]){
+      const id=openId,close=()=>{openId=null;render()};
+      $('#cclose').onclick=close;
+      $('#cov').onclick=e=>{if(e.target.id==='cov')close()};
+      app.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{sfx.tap();save.pick[id]=+b.dataset.pick;syncLv(id);persist();render()});
+      app.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>levelUp(id,+b.dataset.up));
+      const join=$('#cjoin');if(join)join.onclick=()=>{sfx.tap();teamTap(id);openId=null;persist();render()};
+      const swap=$('#cswap');if(swap)swap.onclick=()=>{sfx.tap();teamTap(id);openId=null;render()};
+    }
   };
+  keyHandler=e=>{if(e.key==='Escape'&&openId){openId=null;render()}};
   render();
 };
 
@@ -1144,18 +1245,18 @@ async function catchPhase(){
       if(ok){
         caught=true;B.caught=(B.caught||0)+1;sfx.win();sparkles(capEl,gold,STARS[q].c);
         await sleep(400);
-        const isNew=!save.coll[w.id];
-        save.coll[w.id]=(save.coll[w.id]||0)+1;save.caught++;
-        // Levels are per kind of Glint: a caught one that's a higher level than yours raises your level.
-        const newLv=catchLv(),oldLv=lvOf(w.id),up=newLv>oldLv;
-        if(up)save.lv[w.id]=newLv;
-        (B.caughtList=B.caughtList||[]).push({id:w.id,isNew});
+        // Each caught Glint is its own copy with its own level (sometimes a lucky Lv 2 or 3).
+        const newLv=catchLv(),oldLv=lvOf(w.id),isNew=addCopy(w.id,newLv);save.caught++;
+        // A new copy that's stronger than your chosen one becomes the one that battles.
+        const better=!isNew&&newLv>oldLv;
+        if(better){save.pick[w.id]=save.copies[w.id].length-1;syncLv(w.id)}
+        (B.caughtList=B.caughtList||[]).push({id:w.id,isNew,lv:newLv});
         if(isNew&&save.team.length<3)save.team.push(w.id);
         persist();
         const lucky=t=>`<b style="color:var(--gold)">${t}</b>`;
-        lines.push(`<b style="color:var(--gold)">Caught ${w.name}!</b> ${isNew?`It joins at Lv ${lvOf(w.id)}`+(up?' '+lucky('(lucky catch!)'):'')+(save.team.includes(w.id)?' and is added to your team.':'.')
-          :up?`Now ×${save.coll[w.id]}. ${lucky(`Lucky, it's Lv ${newLv}`)}, so your ${w.name} goes up to Lv ${newLv}!`
-          :`Now ×${save.coll[w.id]} (your Lv ${oldLv} stays).`}`);
+        lines.push(`<b style="color:var(--gold)">Caught ${w.name}!</b> ${isNew?`It joins at Lv ${newLv}`+(newLv>1?' '+lucky('(lucky catch!)'):'')+(save.team.includes(w.id)?' and is added to your team.':'.')
+          :`Now ×${save.coll[w.id]}. This one is Lv ${newLv}`+(newLv>1?' '+lucky('(lucky catch!)'):'')
+            +(better?`, stronger than your other one, so it battles for you now.`:'.')}`);
         msg(lines[lines.length-1]);
         await sleep(wi<B.wilds.length-1?550:150);
       }else{
@@ -1224,7 +1325,7 @@ function cardShop(list){
       setTimeout(()=>{
         if(t!==token)return;pc.remove();
         const card=document.createElement('div');card.className='gcard';
-        card.innerHTML=`<div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${chip(c.type)}<span>Lv ${lvOf(c.id)}${it.isNew?' <span class="new">NEW</span>':''}</span>`;
+        card.innerHTML=`<div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${chip(c.type)}<span>Lv ${it.lv||lvOf(c.id)}${it.isNew?' <span class="new">NEW</span>':''}</span>`;
         ov.querySelector('#cardrow').appendChild(card);sfx.good();
         setTimeout(next,200);
       },650);
@@ -1319,24 +1420,23 @@ const ms=t=>t&&t.toMillis?t.toMillis():0;
 // A message meant for the player (other errors show a general "could not connect" message).
 const oops=m=>Object.assign(new Error(m),{friendly:true});
 
-// Remove one Glint of this kind. Giving away your last one takes it off your team, and another Glint fills the spot.
-function giveGlint(id){
-  if(!save.coll[id])return false;
-  if(--save.coll[id]<=0){
-    delete save.coll[id];
-    save.team=save.team.filter(x=>x!==id);
-    fillTeam();
-  }
-  return true;
-}
-// Add a Glint the same way a catch does: a new kind joins your team if there's room, a duplicate adds to the count.
-function getGlint(id){
-  const isNew=!save.coll[id];
-  save.coll[id]=(save.coll[id]||0)+1;
+// Remove one copy of a Glint (k is its place in your list) and return its level.
+// Giving away your last one takes it off your team, and another Glint fills the spot.
+function giveGlint(id,k){return removeCopy(id,k)}
+// Add a traded Glint at its own level, the same way a catch does: a new kind joins your team if there's room,
+// and a copy stronger than your chosen one becomes the one that battles.
+function getGlint(id,lv=1){
+  const before=save.coll[id]?lvOf(id):0,isNew=addCopy(id,lv);
+  if(!isNew&&lv>before){save.pick[id]=save.copies[id].length-1;syncLv(id)}
   if(isNew&&save.team.length<3)save.team.push(id);
   fillTeam();
   return isNew;
 }
+// Trades carry the traded copy's level (giveLv and getLv). If the database rules haven't been updated
+// to allow those yet, the write is refused, so it's tried again without the level and the Glint arrives at Lv 1.
+const isDenied=e=>!!e&&/permission/i.test(String(e.code||e.message||''));
+// The level of the copy you set aside for an offer, kept on this device in case the offer doesn't carry it.
+const heldLv=tid=>(save.held&&save.held[tid])||1;
 
 // Share your name and which Glints you have, so family can choose what to ask for.
 async function tradeShare(){
@@ -1408,10 +1508,17 @@ screens.trade=()=>{
   }
   if(!save.player)return tradeName();
   const me=save.player,t0=token,claiming=new Set();
-  const st={inc:[],mine:[],players:null,with:null,give:null,get:null,busy:false,msg:'',bad:false,loading:true};
+  // giveK: which of your copies you're offering. accK[offer id]: which copy you'd give when accepting.
+  const st={inc:[],mine:[],players:null,with:null,give:null,giveK:-1,get:null,accK:{},busy:false,msg:'',bad:false,loading:true};
   const say=(m,bad=false)=>{st.msg=m;st.bad=bad;render()};
   const fail=e=>{console.error(e);say(e&&e.friendly?esc(e.message):'Could not reach the trading database. Check your internet connection and try again.',true)};
-  const side=(id,label)=>{const c=byId[id];return `<div class="tside"><small>${label}</small><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span></div>`};
+  const side=(id,label,lv)=>{const c=byId[id];return `<div class="tside"><small>${label}</small><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${lv?`<span class="lvtag">Lv ${lv}</span>`:''}</div>`};
+  // A valid copy number for a Glint you own: the one asked for, or else your lowest-level spare.
+  const copyK=(id,k)=>k>=0&&k<(save.copies[id]||[]).length?k:spareCopy(id);
+  const lvAt=(id,k)=>(save.copies[id]||[])[k]||1;
+  // Buttons to choose one of your copies, strongest first (attr builds each button's data attribute).
+  const copyPick=(id,sel,attr)=>`<div class="tcopies">${(save.copies[id]||[]).map((lv,k)=>({lv,k})).sort((a,b)=>b.lv-a.lv||a.k-b.k)
+    .map(({lv,k})=>`<button class="ghost tiny ${k===sel?'primary':''}" ${attr(k)} aria-pressed="${k===sel}">Lv ${lv}${k===(save.pick[id]|0)?' · chosen':''}</button>`).join('')}</div>`;
   // `locked(id)` greys out Glints that can't be picked.
   const grid=(coll,sel,kind,markNew,locked=()=>false)=>`<div class="tgrid">${DEX_SORTED.filter(c=>coll[c.id]>0).map(c=>`<button class="tg ${sel===c.id?'on':''}" data-${kind}="${c.id}" aria-pressed="${sel===c.id}" ${locked(c.id)?'disabled':''}>${markNew&&!save.coll[c.id]?'<span class="nw">NEW</span>':''}<span class="cnt">×${coll[c.id]}</span><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span></button>`).join('')}</div>`;
 
@@ -1422,20 +1529,22 @@ screens.trade=()=>{
     const open=st.mine.filter(t=>t.status==='open');
     const keep3=id=>kindsAfter(id)<3; // giving this away would leave fewer than 3 kinds
     if(st.give&&(!save.coll[st.give]||keep3(st.give)))st.give=null;
+    if(st.give)st.giveK=copyK(st.give,st.giveK);
     const canGive=Object.keys(save.coll).some(id=>byId[id]&&!keep3(id));
     const ready=who&&st.give&&st.get&&who.coll[st.get];
     app.innerHTML=`<div class="screen scroll trade">
       <div class="head"><button class="ghost" id="back">← Home</button><h2>Trade</h2><span class="you">You are <b>${esc(me.name)}</b></span></div>
       ${st.msg?`<div class="tmsg ${st.bad?'bad':''}" role="status">${st.msg}</div>`:''}
       <section class="tsec"><h3>Offers for you${st.inc.length?` (${st.inc.length})`:''}</h3>
-        ${st.loading?'<p class="hint">Loading…</p>':st.inc.length?st.inc.map(t=>{const has=save.coll[t.get]>0,full=kindsAfter(t.get,t.give)>=3,ok=has&&full;return `<div class="toffer">${side(t.give,'You get')}<div class="tarrow">⇄</div>${side(t.get,'You give')}
-          <div class="tinfo"><span><b>${esc(t.fromName)}</b> would like to trade their ${byId[t.give].name} for your ${byId[t.get].name}.</span>
+        ${st.loading?'<p class="hint">Loading…</p>':st.inc.length?st.inc.map(t=>{const has=save.coll[t.get]>0,full=kindsAfter(t.get,t.give)>=3,ok=has&&full,k=has?copyK(t.get,st.accK[t.id]):-1;return `<div class="toffer">${side(t.give,'You get',t.giveLv)}<div class="tarrow">⇄</div>${side(t.get,'You give',has?lvAt(t.get,k):0)}
+          <div class="tinfo"><span><b>${esc(t.fromName)}</b> would like to trade their ${t.giveLv?'Lv '+t.giveLv+' ':''}${byId[t.give].name} for your ${byId[t.get].name}.</span>
+          ${has&&save.coll[t.get]>1?`<span>Which of your ${byId[t.get].name}s will you give?</span>${copyPick(t.get,k,j=>`data-acck="${esc(t.id)}" data-k="${j}"`)}`:''}
           ${!has?`<span class="terr">You don't have a ${byId[t.get].name} right now.</span>`:!full?'<span class="terr">This would leave you fewer than 3 different Glints for your team.</span>':''}
           <div class="tbtns"><button class="ghost primary" data-acc="${esc(t.id)}" ${ok&&!st.busy?'':'disabled'}>Accept</button><button class="ghost" data-dec="${esc(t.id)}" ${st.busy?'disabled':''}>No thanks</button></div></div></div>`}).join(''):'<p class="hint">No offers right now.</p>'}
       </section>
       <section class="tsec"><h3>Your offers</h3>
-        ${open.length?open.map(t=>`<div class="toffer">${side(t.give,'You give')}<div class="tarrow">⇄</div>${side(t.get,'You get')}
-          <div class="tinfo"><span>Waiting for <b>${esc(t.toName)}</b> to answer. Your ${byId[t.give].name} is set aside until then.</span>
+        ${open.length?open.map(t=>`<div class="toffer">${side(t.give,'You give',t.giveLv||heldLv(t.id))}<div class="tarrow">⇄</div>${side(t.get,'You get')}
+          <div class="tinfo"><span>Waiting for <b>${esc(t.toName)}</b> to answer. Your Lv ${t.giveLv||heldLv(t.id)} ${byId[t.give].name} is set aside until then.</span>
           <div class="tbtns"><button class="ghost" data-can="${esc(t.id)}" ${st.busy?'disabled':''}>Cancel offer</button></div></div></div>`).join(''):'<p class="hint">You have no offers waiting.</p>'}
       </section>
       <section class="tsec"><h3>Make an offer</h3>
@@ -1443,18 +1552,21 @@ screens.trade=()=>{
         ${st.players===null?'<p class="hint">Loading family…</p>':st.players.length?`<div class="tpeople">${st.players.map(p=>`<button class="ghost ${st.with===p.key?'primary':''}" data-who="${esc(p.key)}">${esc(p.name)}</button>`).join('')}</div>`:'<p class="hint">Nobody else is here yet. Ask your family to open Trade on their device and pick a name, then press Refresh.</p>'}
         ${who?`<div class="tstep">2. You give</div>
           ${canGive?grid(save.coll,st.give,'give',false,keep3)+(Object.keys(save.coll).some(id=>byId[id]&&keep3(id))?'<p class="hint">Greyed-out Glints can\'t be traded right now: your team always needs 3 different Glints.</p>':''):'<p class="hint">Your team always needs 3 different Glints, so you can trade once you have a 4th kind or a duplicate. Open a Free Box or catch one!</p>'}
+          ${st.give&&save.coll[st.give]>1?`<div class="tstep">Which ${byId[st.give].name}? Its level goes with it.</div>${copyPick(st.give,st.giveK,k=>`data-givek="${k}"`)}`:''}
           <div class="tstep">3. You get from ${esc(who.name)}</div>
           ${Object.keys(who.coll).length?grid(who.coll,st.get,'get',true):`<p class="hint">${esc(who.name)} hasn't shared any Glints yet.</p>`}
-          <button class="ghost primary tsend" id="send" ${ready&&!st.busy?'':'disabled'}>${ready?`Offer my ${byId[st.give].name} for ${esc(who.name)}'s ${byId[st.get].name}`:'Pick one to give and one to get'}</button>`:''}
+          <button class="ghost primary tsend" id="send" ${ready&&!st.busy?'':'disabled'}>${ready?`Offer my Lv ${lvAt(st.give,st.giveK)} ${byId[st.give].name} for ${esc(who.name)}'s ${byId[st.get].name}`:'Pick one to give and one to get'}</button>`:''}
       </section>
-      <p class="keys">Traded Glints join your collection the same way a catch does. Each device keeps its own collection.<br>
+      <p class="keys">Traded Glints keep their level. Each device keeps its own collection.<br>
         Not ${esc(me.name)}? <button class="linkbtn" id="rename" ${open.length?'disabled':''}>Change name</button>${open.length?' (cancel your offers first)':''}</p>
     </div>`;
     const scr=app.querySelector('.trade');if(scr)scr.scrollTop=y;
     back();
     $('#reload').onclick=()=>{sfx.tap();loadPlayers()};
     app.querySelectorAll('[data-who]').forEach(b=>b.onclick=()=>{sfx.tap();st.with=b.dataset.who;st.get=null;render()});
-    app.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>{sfx.tap();st.give=b.dataset.give;render()});
+    app.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>{sfx.tap();st.give=b.dataset.give;st.giveK=spareCopy(st.give);render()});
+    app.querySelectorAll('[data-givek]').forEach(b=>b.onclick=()=>{sfx.tap();st.giveK=+b.dataset.givek;render()});
+    app.querySelectorAll('[data-acck]').forEach(b=>b.onclick=()=>{sfx.tap();st.accK[b.dataset.acck]=+b.dataset.k;render()});
     app.querySelectorAll('[data-get]').forEach(b=>b.onclick=()=>{sfx.tap();st.get=b.dataset.get;render()});
     const send=$('#send');if(send)send.onclick=sendOffer;
     app.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>accept(st.inc.find(t=>t.id===b.dataset.acc)));
@@ -1476,21 +1588,24 @@ screens.trade=()=>{
     if(!who||!give||!get)return;
     if(!save.coll[give])throw oops(`You don't have a ${byId[give].name} any more.`);
     if(kindsAfter(give)<3)throw oops('Your team always needs 3 different Glints, so you can\'t trade that one right now.');
-    const {F,db}=await fb();
-    await F.setDoc(F.doc(F.collection(db,'trades')),{from:me.key,fromName:me.name,to:who.key,toName:who.name,give,get,status:'open',fromDone:false,created:F.serverTimestamp(),updated:F.serverTimestamp()});
-    // Set your Glint aside while you wait, so it can't be traded twice.
-    giveGlint(give);persist();share();
-    st.give=null;st.get=null;
+    const k=copyK(give,st.giveK),giveLv=lvAt(give,k);
+    const {F,db}=await fb(),ref=F.doc(F.collection(db,'trades'));
+    const offer={from:me.key,fromName:me.name,to:who.key,toName:who.name,give,get,status:'open',fromDone:false,created:F.serverTimestamp(),updated:F.serverTimestamp()};
+    try{await F.setDoc(ref,{...offer,giveLv})}catch(e){if(!isDenied(e))throw e;await F.setDoc(ref,offer)}
+    // Set your Glint aside while you wait, so it can't be traded twice, and remember its level.
+    giveGlint(give,k);(save.held=save.held||{})[ref.id]=giveLv;persist();share();
+    st.give=null;st.giveK=-1;st.get=null;
     st.msg=`Offer sent! ${esc(who.name)} will see it the next time they open Trade.`;
   });
   const accept=t=>t&&act(async()=>{
     if(!save.coll[t.get])throw oops(`You don't have a ${byId[t.get].name} right now.`);
     if(kindsAfter(t.get,t.give)<3)throw oops('This trade would leave you fewer than 3 different Glints for your team.');
-    await setTradeStatus(t,'accepted');
-    giveGlint(t.get);const isNew=getGlint(t.give);persist();share();
+    const k=copyK(t.get,st.accK[t.id]),getLv=lvAt(t.get,k);
+    try{await setTradeStatus(t,'accepted',{getLv})}catch(e){if(!isDenied(e))throw e;await setTradeStatus(t,'accepted')}
+    giveGlint(t.get,k);const lv=t.giveLv||1,isNew=getGlint(t.give,lv);persist();share();
     st.inc=st.inc.filter(x=>x.id!==t.id);
-    st.msg=`Trade done! You sent ${esc(t.fromName)} your ${byId[t.get].name}.`;
-    tradeReveal(t.give,`From ${esc(t.fromName)}!`,isNew?'New to your collection'+(save.team.includes(t.give)?' and added to your team.':'.'):`You now have ×${save.coll[t.give]}.`);
+    st.msg=`Trade done! You sent ${esc(t.fromName)} your Lv ${getLv} ${byId[t.get].name}.`;
+    tradeReveal(t.give,`From ${esc(t.fromName)}!`,`It's Lv ${lv}. `+(isNew?'New to your collection'+(save.team.includes(t.give)?' and added to your team.':'.'):`You now have ×${save.coll[t.give]}.`));
   });
   const decline=t=>t&&act(async()=>{
     await setTradeStatus(t,'declined');
@@ -1499,9 +1614,10 @@ screens.trade=()=>{
   });
   const cancel=t=>t&&act(async()=>{
     await setTradeStatus(t,'cancelled',{fromDone:true});
-    getGlint(t.give);persist();share();
+    const lv=t.giveLv||heldLv(t.id);
+    getGlint(t.give,lv);if(save.held)delete save.held[t.id];persist();share();
     st.mine=st.mine.filter(x=>x.id!==t.id);
-    st.msg=`Offer cancelled. Your ${byId[t.give].name} is back.`;
+    st.msg=`Offer cancelled. Your Lv ${lv} ${byId[t.give].name} is back.`;
   });
   // Collect answers to your offers: the Glint you asked for, or your own Glint back.
   const collect=async()=>{
@@ -1510,12 +1626,14 @@ screens.trade=()=>{
       try{
         if(!await claimTrade(t))continue;
         if(t.status==='accepted'){
-          const isNew=getGlint(t.get);persist();
-          say(`${esc(t.toName)} said yes! You got their ${byId[t.get].name}.`);
-          tradeReveal(t.get,`${esc(t.toName)} said yes!`,`You traded your ${byId[t.give].name} for this ${byId[t.get].name}.`+(isNew?' It\'s new to your collection!':''));
+          const lv=t.getLv||1,isNew=getGlint(t.get,lv);
+          if(save.held)delete save.held[t.id];persist();
+          say(`${esc(t.toName)} said yes! You got their Lv ${lv} ${byId[t.get].name}.`);
+          tradeReveal(t.get,`${esc(t.toName)} said yes!`,`You traded your ${byId[t.give].name} for this Lv ${lv} ${byId[t.get].name}.`+(isNew?' It\'s new to your collection!':''));
         }else{
-          getGlint(t.give);persist();
-          say(`${esc(t.toName)} said no thanks, so your ${byId[t.give].name} came back.`);
+          const lv=t.giveLv||heldLv(t.id);
+          getGlint(t.give,lv);if(save.held)delete save.held[t.id];persist();
+          say(`${esc(t.toName)} said no thanks, so your Lv ${lv} ${byId[t.give].name} came back.`);
         }
         share();
       }catch(e){claiming.delete(t.id);console.error(e)}

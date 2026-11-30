@@ -17,17 +17,23 @@ service cloud.firestore {
     }
 
     // Trade offers. They can't be deleted, and the players and Glints in an offer can't be changed after it's sent.
+    // giveLv is the level of the offered copy. getLv is the level of the copy given back, set when the offer is accepted.
     match /trades/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'give', 'get', 'status', 'fromDone', 'created', 'updated'])
+      allow create: if request.resource.data.keys().hasOnly(['from', 'fromName', 'to', 'toName', 'give', 'get', 'giveLv', 'status', 'fromDone', 'created', 'updated'])
         && request.resource.data.from is string
         && request.resource.data.to is string
         && request.resource.data.from != request.resource.data.to
         && request.resource.data.give is string
         && request.resource.data.get is string
+        && (!('giveLv' in request.resource.data) || (request.resource.data.giveLv is int && request.resource.data.giveLv >= 1 && request.resource.data.giveLv <= 99))
         && request.resource.data.status == 'open'
         && request.resource.data.fromDone == false;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'fromDone', 'updated'])
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'fromDone', 'updated', 'getLv'])
+        // getLv can only be set while accepting an open offer.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['getLv'])
+          || (resource.data.status == 'open' && request.resource.data.status == 'accepted'
+            && request.resource.data.getLv is int && request.resource.data.getLv >= 1 && request.resource.data.getLv <= 99))
         && (
           // Answer an open offer: accept it, decline it, or (the sender) cancel it.
           (resource.data.status == 'open'
