@@ -321,6 +321,8 @@ details.types ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-temp
 .tg:disabled{opacity:.35;filter:grayscale(.8);cursor:default}
 .tg:disabled:hover{border-color:var(--line)}
 .tg .cnt{position:absolute;top:4px;right:6px;font-size:10px;color:var(--muted);font-weight:900}
+.tg .tglv{font-size:10px;font-weight:900;color:var(--gold);line-height:1.2}
+.tpickq{color:var(--gold)}
 .tg .nw{position:absolute;top:4px;left:4px;font-size:9px;font-weight:900;background:var(--pink);color:#fff;border-radius:6px;padding:0 4px}
 .tsend{align-self:center;font-size:15px;padding:10px 18px}
 input.tin{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:#0a1120;color:var(--fg);user-select:text;-webkit-user-select:text;width:min(320px,100%);text-align:center}
@@ -1559,10 +1561,14 @@ screens.trade=()=>{
   const theirK=(p,id,k)=>{const l=theirLvs(p,id);if(!l)return -1;if(k>=0&&k<l.length)return k;let b=0;l.forEach((v,i)=>{if(v>l[b])b=i});return b};
   // The copy an offer asks for: one of yours at the level they want (not your chosen one if another matches), or -1.
   const askedK=t=>{if(!t.wantLv)return -1;const cs=save.copies[t.get]||[],p=save.pick[t.get]|0;let k=-1;cs.forEach((v,i)=>{if(v===t.wantLv&&(k<0||k===p))k=i});return k};
-  // Which copy you'd give when accepting: the one they asked for if you still have it, otherwise your choice.
-  const accIndex=t=>{const a=askedK(t);return a>=0?a:copyK(t.get,st.accK[t.id])};
-  // `locked(id)` greys out Glints that can't be picked.
-  const grid=(coll,sel,kind,markNew,locked=()=>false)=>`<div class="tgrid">${DEX_SORTED.filter(c=>coll[c.id]>0).map(c=>`<button class="tg ${sel===c.id?'on':''}" data-${kind}="${c.id}" aria-pressed="${sel===c.id}" ${locked(c.id)?'disabled':''}>${markNew&&!save.coll[c.id]?'<span class="nw">NEW</span>':''}<span class="cnt">×${coll[c.id]}</span><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span></button>`).join('')}</div>`;
+  // Which copy you'd give when accepting: your own choice if you've made one, otherwise the one they asked for
+  // (if you still have it at that level), otherwise your lowest-level spare. You always decide.
+  const accIndex=t=>{const k=st.accK[t.id];if(k>=0&&k<(save.copies[t.get]||[]).length)return k;const a=askedK(t);return a>=0?a:spareCopy(t.get)};
+  // A short summary of copy levels, like "Lv 2 ×8 · Lv 1 ×2" (only when the levels differ).
+  const lvSummary=l=>{if(!l||l.length<2)return '';const n={};l.forEach(v=>n[v]=(n[v]||0)+1);const ks=Object.keys(n).map(Number).sort((a,b)=>b-a);
+    return ks.length<2?'':`<small class="tglv">${ks.map(v=>`Lv ${v}${n[v]>1?' ×'+n[v]:''}`).join(' · ')}</small>`};
+  // `locked(id)` greys out Glints that can't be picked. `lvsOf(id)` gives the copies' levels, if known.
+  const grid=(coll,sel,kind,markNew,locked=()=>false,lvsOf=()=>null)=>`<div class="tgrid">${DEX_SORTED.filter(c=>coll[c.id]>0).map(c=>`<button class="tg ${sel===c.id?'on':''}" data-${kind}="${c.id}" aria-pressed="${sel===c.id}" ${locked(c.id)?'disabled':''}>${markNew&&!save.coll[c.id]?'<span class="nw">NEW</span>':''}<span class="cnt">×${coll[c.id]}</span><div class="art">${art(c)}</div><b>${c.name}</b><span class="stars">${starStr(c.stars)}</span>${lvSummary(lvsOf(c.id))}</button>`).join('')}</div>`;
 
   const render=()=>{
     if(token!==t0)return; // the player has gone to another screen
@@ -1583,7 +1589,8 @@ screens.trade=()=>{
         ${st.loading?'<p class="hint">Loading…</p>':st.inc.length?st.inc.map(t=>{const has=save.coll[t.get]>0,full=kindsAfter(t.get,t.give)>=3,ok=has&&full,a=has?askedK(t):-1,k=has?accIndex(t):-1,many=save.coll[t.get]>1;return `<div class="toffer">${side(t.give,'You get',t.giveLv)}<div class="tarrow">⇄</div>${side(t.get,'You give',has?lvAt(t.get,k):0)}
           <div class="tinfo"><span><b>${esc(t.fromName)}</b> would like to trade their ${t.giveLv?'Lv '+t.giveLv+' ':''}${byId[t.give].name} for your ${t.wantLv?'Lv '+t.wantLv+' ':''}${byId[t.get].name}.</span>
           ${has&&t.wantLv&&a<0?`<span class="terr">They asked for your Lv ${t.wantLv} one, but you don't have one at that level now.${many?' Pick which one to give, or say no thanks.':''}</span>`:''}
-          ${has&&many&&a<0?`<span>Which of your ${byId[t.get].name}s will you give?</span>${copyPick(t.get,k,j=>`data-acck="${esc(t.id)}" data-k="${j}"`)}`:''}
+          ${has&&many?`<span class="tstep">Which of your ${byId[t.get].name}s will you give? Tap a level:</span>${copyPick(t.get,k,j=>`data-acck="${esc(t.id)}" data-k="${j}"`)}`:''}
+          ${has&&t.wantLv&&a>=0&&lvAt(t.get,k)!==t.wantLv?`<span class="hint">They asked for your Lv ${t.wantLv} one. If you give this one instead, they'll get a Lv ${lvAt(t.get,k)} ${byId[t.get].name}.</span>`:''}
           ${!has?`<span class="terr">You don't have a ${byId[t.get].name} right now.</span>`:!full?'<span class="terr">This would leave you fewer than 3 different Glints for your team.</span>':''}
           <div class="tbtns"><button class="ghost primary" data-acc="${esc(t.id)}" ${ok&&!st.busy?'':'disabled'}>Accept</button><button class="ghost" data-dec="${esc(t.id)}" ${st.busy?'disabled':''}>No thanks</button></div></div></div>`}).join(''):'<p class="hint">No offers right now.</p>'}
       </section>
@@ -1596,12 +1603,12 @@ screens.trade=()=>{
         <div class="tstep">1. Trade with<button class="ghost tiny" id="reload">↻ Refresh</button></div>
         ${st.players===null?'<p class="hint">Loading family…</p>':st.players.length?`<div class="tpeople">${st.players.map(p=>`<button class="ghost ${st.with===p.key?'primary':''}" data-who="${esc(p.key)}">${esc(p.name)}</button>`).join('')}</div>`:'<p class="hint">Nobody else is here yet. Ask your family to open Trade on their device and pick a name, then press Refresh.</p>'}
         ${who?`<div class="tstep">2. You give</div>
-          ${canGive?grid(save.coll,st.give,'give',false,keep3)+(Object.keys(save.coll).some(id=>byId[id]&&keep3(id))?'<p class="hint">Greyed-out Glints can\'t be traded right now: your team always needs 3 different Glints.</p>':''):'<p class="hint">Your team always needs 3 different Glints, so you can trade once you have a 4th kind or a duplicate. Open a Free Box or catch one!</p>'}
-          ${st.give&&save.coll[st.give]>1?`<div class="tstep">Which ${byId[st.give].name}? Its level goes with it.</div>${copyPick(st.give,st.giveK,k=>`data-givek="${k}"`)}`:''}
+          ${canGive?grid(save.coll,st.give,'give',false,keep3,id=>save.copies[id])+(Object.keys(save.coll).some(id=>byId[id]&&keep3(id))?'<p class="hint">Greyed-out Glints can\'t be traded right now: your team always needs 3 different Glints.</p>':''):'<p class="hint">Your team always needs 3 different Glints, so you can trade once you have a 4th kind or a duplicate. Open a Free Box or catch one!</p>'}
+          ${st.give&&save.coll[st.give]>1?`<div class="tstep tpickq">Which ${byId[st.give].name} will you give? Tap a level (its level goes with it):</div>${copyPick(st.give,st.giveK,k=>`data-givek="${k}"`)}`:''}
           <div class="tstep">3. You get from ${esc(who.name)}</div>
-          ${Object.keys(who.coll).length?grid(who.coll,st.get,'get',true):`<p class="hint">${esc(who.name)} hasn't shared any Glints yet.</p>`}
+          ${Object.keys(who.coll).length?grid(who.coll,st.get,'get',true,()=>false,id=>theirLvs(who,id)):`<p class="hint">${esc(who.name)} hasn't shared any Glints yet.</p>`}
           ${st.get&&who.coll[st.get]>1?(theirLvs(who,st.get)?`<div class="tstep">Which of ${esc(who.name)}'s ${byId[st.get].name}s would you like?</div>${lvPick(theirLvs(who,st.get),st.getK,k=>`data-getk="${k}"`)}`
-            :`<p class="hint">${esc(who.name)} will pick which ${byId[st.get].name} to send.</p>`):''}
+            :`<p class="hint">${esc(who.name)} will pick which ${byId[st.get].name} to send (their levels show here once they open Trade).</p>`):''}
           <button class="ghost primary tsend" id="send" ${ready&&!st.busy?'':'disabled'}>${ready?`Offer my Lv ${lvAt(st.give,st.giveK)} ${byId[st.give].name} for ${esc(who.name)}'s ${wantLv?'Lv '+wantLv+' ':''}${byId[st.get].name}`:'Pick one to give and one to get'}</button>`:''}
       </section>
       <p class="keys">Traded Glints keep their level. Each device keeps its own collection.<br>
