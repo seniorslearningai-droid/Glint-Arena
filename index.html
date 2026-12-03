@@ -492,28 +492,45 @@ function shade(hex,dh,dl){
   return 'hsl('+(((h+dh)%360+360)%360).toFixed(0)+' '+(sat*100).toFixed(0)+'% '+Math.max(8,Math.min(96,l*100+dl)).toFixed(0)+'%)';
 }
 const LOOKS={};
+// The main features are handed out in turn within each type, so no two Glints of the same type share a body shape,
+// eyes or mouth (as long as a type has no more Glints than there are choices). Smaller details are seeded random picks.
+const LOOK_SHAPES=['ellipse','pear','egg','box','bean','drop','dome','ghost','cloud','snowman','kite'];
+const LOOK_EYES=['round','big','happy','sleepy','tiny','fierce','cyclops','star','almond','goggle'];
+const LOOK_MOUTHS=['smile','open','w','grin','flat','tongue','beak','snout','fangs','buck','o'];
+const LOOK_PATTERNS=['none','stripes','hood','mask','tiger','bellystar','patches','cheekmarks','saddle','band','split'];
+// Color shifts stay small enough that every Glint still reads as its type; lighter and darker shades add the rest.
+const LOOK_HUES=[0,-16,14,-8,20,-20,8,18,-12,4,-4,11];
+const LOOK_LIGHTS=[0,12,-12,6,-16,14,-6,9,-9,3,-14,11];
+let TYPE_IDX=null;
 function lookOf(c){
   if(LOOKS[c.id])return LOOKS[c.id];
+  // This Glint's place among the Glints of its type (in list order, so adding new Glints never changes old ones).
+  if(!TYPE_IDX){TYPE_IDX={};const n={};DEX.forEach(g=>{TYPE_IDX[g.id]=n[g.type]=(n[g.type]??-1)+1})}
+  const i=TYPE_IDX[c.id]||0,to=Object.keys(TYPES).indexOf(c.type)*3;
   const R=rng(seedOf(c.id)),pick=arr=>arr[Math.floor(R()*arr.length)];
   const lk={
-    hue:Math.round((R()*2-1)*24),light:Math.round((R()*2-1)*9),
-    shape:c.boss?'ellipse':pick(['ellipse','ellipse','pear','egg','box','bean']),
-    eyes:pick(['round','round','big','happy','sleepy','tiny','fierce','cyclops']),
-    mouth:pick(['smile','open','w','grin','flat','tongue']),
+    hue:LOOK_HUES[i%LOOK_HUES.length]+Math.round((R()*2-1)*4),light:LOOK_LIGHTS[(i*7)%LOOK_LIGHTS.length],
+    shape:c.boss?['ellipse','egg','dome','drop','kite'][i%5]:LOOK_SHAPES[(i+to)%LOOK_SHAPES.length],
+    eyes:LOOK_EYES[(i*3+to)%LOOK_EYES.length],
+    mouth:LOOK_MOUTHS[(i*4+to)%LOOK_MOUTHS.length],
     belly:pick(['oval','oval','heart','patch','none']),
-    pattern:c.spots?'spots':pick(['none','none','stripes','mask','bellystar','cheekmarks','band']),
+    pattern:c.spots?'spots':LOOK_PATTERNS[(i*5+to)%LOOK_PATTERNS.length],
     extra:pick(['none','none','whiskers','nosehorn','brows','freckles']),
-    feet:pick(c.wings?['two','none']:['two','two','four','none']),
-    scale:.86+R()*.26,aspect:(R()*2-1)*.14,
-    crestKind:pick(['type','type','none','horn','curl','crown']),
-    tailKind:pick(['type','type','none','puff','curly','spikes']),
-    arms:pick(['small','small','none','claws']),
+    feet:pick(c.wings?['two','none','legs']:['two','two','four','none','legs']),
+    scale:.84+R()*.3,aspect:(R()*2-1)*.17,
+    crestKind:pick(['type','type','none','horn','curl','crown','spikes','antennae','tuft']),
+    tailKind:pick(['type','type','none','puff','curly','spikes','long','fork','ball']),
+    arms:pick(['small','small','none','claws','raised']),
     texture:pick(['none','none','scales','fluff']),
-    iris:pick([null,null,'#2fbf71','#e0a100','#d6336c','#3b82f6','#8b5cf6']),
-    accent:pick([0,0,0,150,180,210]),
+    iris:pick([null,'#2fbf71','#e0a100','#d6336c','#3b82f6','#8b5cf6']),
+    accent:pick([0,35,-35,150,180,210]),
     tilt:Math.round((R()*2-1)*6)
   };
-  if(c.boss){lk.eyes='fierce';lk.mouth='grin'}
+  // Yellow turns orange when it shifts toward red or gets darker, which looks like Blaze, so Volt shifts toward lime instead.
+  if(c.type==='volt'){lk.hue=Math.abs(lk.hue);lk.light=Math.max(lk.light,-5)}
+  // Frost and Gale are pale, icy colors: darker shades would look like Tide or Leaf.
+  if(c.type==='frost'||c.type==='gale')lk.light=Math.max(lk.light,-5);
+  if(c.boss){lk.eyes='fierce';lk.mouth=['grin','fangs'][i%2]}
   // classic: keep the original look (plain oval body, round eyes, smile, top marking)
   if(c.classic)Object.assign(lk,{hue:0,light:0,shape:'ellipse',eyes:'round',mouth:'smile',belly:'oval',pattern:'classic',extra:'none',feet:'two',scale:1,aspect:0,crestKind:'type',tailKind:'type',arms:'small',texture:'none',iris:null,accent:0,tilt:0});
   // look: a species can set specific details (e.g. {eyes:'big'}); everything else stays automatic
@@ -527,6 +544,22 @@ function bodyPath(shape,cy,rx,ry){
     case 'egg':return 'M'+x+' '+(cy+ry)+'C'+(x+rx*.8)+' '+(cy+ry)+' '+(x+rx*1.05)+' '+(cy-ry*.1)+' '+(x+rx)+' '+(cy-ry*.45)+'C'+(x+rx*.9)+' '+(cy-ry)+' '+(x-rx*.9)+' '+(cy-ry)+' '+(x-rx)+' '+(cy-ry*.45)+'C'+(x-rx*1.05)+' '+(cy-ry*.1)+' '+(x-rx*.8)+' '+(cy+ry)+' '+x+' '+(cy+ry)+'Z';
     case 'box':{const r=Math.min(rx,ry)*.55;return 'M'+(x-rx+r)+' '+(cy-ry)+'H'+(x+rx-r)+'Q'+(x+rx)+' '+(cy-ry)+' '+(x+rx)+' '+(cy-ry+r)+'V'+(cy+ry-r)+'Q'+(x+rx)+' '+(cy+ry)+' '+(x+rx-r)+' '+(cy+ry)+'H'+(x-rx+r)+'Q'+(x-rx)+' '+(cy+ry)+' '+(x-rx)+' '+(cy+ry-r)+'V'+(cy-ry+r)+'Q'+(x-rx)+' '+(cy-ry)+' '+(x-rx+r)+' '+(cy-ry)+'Z'}
     case 'bean':return 'M'+(x-rx*.2)+' '+(cy-ry)+'C'+(x+rx*.9)+' '+(cy-ry*1.05)+' '+(x+rx*1.1)+' '+(cy+ry*.4)+' '+(x+rx*.6)+' '+(cy+ry*.85)+'C'+(x+rx*.2)+' '+(cy+ry*1.1)+' '+(x-rx*.9)+' '+(cy+ry)+' '+(x-rx)+' '+(cy+ry*.3)+'C'+(x-rx*1.05)+' '+(cy-ry*.3)+' '+(x-rx*.8)+' '+(cy-ry*.95)+' '+(x-rx*.2)+' '+(cy-ry)+'Z';
+    // Teardrop with a point on top
+    case 'drop':return 'M'+x+' '+(cy-ry*1.12)+'C'+(x+rx*.55)+' '+(cy-ry*.7)+' '+(x+rx*1.05)+' '+(cy-ry*.05)+' '+(x+rx)+' '+(cy+ry*.35)+'C'+(x+rx*.92)+' '+(cy+ry)+' '+(x-rx*.92)+' '+(cy+ry)+' '+(x-rx)+' '+(cy+ry*.35)+'C'+(x-rx*1.05)+' '+(cy-ry*.05)+' '+(x-rx*.55)+' '+(cy-ry*.7)+' '+x+' '+(cy-ry*1.12)+'Z';
+    // Round top, flat bottom
+    case 'dome':return 'M'+(x-rx)+' '+(cy+ry*.55)+'C'+(x-rx*1.02)+' '+(cy-ry*1.3)+' '+(x+rx*1.02)+' '+(cy-ry*1.3)+' '+(x+rx)+' '+(cy+ry*.55)+'Q'+(x+rx)+' '+(cy+ry)+' '+(x+rx*.72)+' '+(cy+ry)+'H'+(x-rx*.72)+'Q'+(x-rx)+' '+(cy+ry)+' '+(x-rx)+' '+(cy+ry*.55)+'Z';
+    // Round top with a wavy hem
+    case 'ghost':{let p='M'+(x-rx)+' '+(cy+ry*.78)+'C'+(x-rx*1.02)+' '+(cy-ry*1.32)+' '+(x+rx*1.02)+' '+(cy-ry*1.32)+' '+(x+rx)+' '+(cy+ry*.78);
+      for(let k=0;k<4;k++){const a=x+rx-k*rx/2;p+='Q'+(a-rx*.25)+' '+(cy+ry*1.22)+' '+(a-rx*.5)+' '+(cy+ry*.82)}return p+'Z'}
+    // Puffy cloud made of bumps
+    case 'cloud':{const n=9;let p='';for(let k=0;k<=n;k++){const a=-Math.PI/2+k*2*Math.PI/n,px=(x+rx*.92*Math.cos(a)).toFixed(1),py=(cy+ry*.92*Math.sin(a)).toFixed(1);
+      p+=k?'A'+(rx*.36).toFixed(1)+' '+(ry*.36).toFixed(1)+' 0 0 1 '+px+' '+py:'M'+px+' '+py}return p+'Z'}
+    // A head on top of a body (two shapes: the body is drawn first, then the head)
+    case 'snowman':{const hr=ry*.6,hy=cy-ry*.42,br=ry*.72,bcy=cy+ry*.28;
+      return 'M'+(x-rx)+' '+bcy+'A'+rx+' '+br+' 0 1 0 '+(x+rx)+' '+bcy+'A'+rx+' '+br+' 0 1 0 '+(x-rx)+' '+bcy+'Z'
+        +'|M'+(x-rx*.72)+' '+hy+'A'+(rx*.72)+' '+hr+' 0 1 0 '+(x+rx*.72)+' '+hy+'A'+(rx*.72)+' '+hr+' 0 1 0 '+(x-rx*.72)+' '+hy+'Z'}
+    // Rounded diamond
+    case 'kite':return 'M'+x+' '+(cy-ry*1.1)+'C'+(x+rx*.45)+' '+(cy-ry*.8)+' '+(x+rx*1.08)+' '+(cy-ry*.25)+' '+(x+rx*1.04)+' '+(cy+ry*.12)+'C'+(x+rx)+' '+(cy+ry*.6)+' '+(x+rx*.5)+' '+(cy+ry)+' '+x+' '+(cy+ry)+'C'+(x-rx*.5)+' '+(cy+ry)+' '+(x-rx)+' '+(cy+ry*.6)+' '+(x-rx*1.04)+' '+(cy+ry*.12)+'C'+(x-rx*1.08)+' '+(cy-ry*.25)+' '+(x-rx*.45)+' '+(cy-ry*.8)+' '+x+' '+(cy-ry*1.1)+'Z';
     default:return 'M'+(x-rx)+' '+cy+'A'+rx+' '+ry+' 0 1 0 '+(x+rx)+' '+cy+'A'+rx+' '+ry+' 0 1 0 '+(x-rx)+' '+cy+'Z';
   }
 }
@@ -535,7 +568,8 @@ function art(c){
   const m=shade(t.m,lk.hue,lk.light),d=shade(t.d,lk.hue,lk.light*.5),l=shade(t.l,lk.hue*.5,0);
   const [brx,bry]={round:[33,31],tall:[27,37],wide:[41,27]}[c.body];
   const rx=Math.round(brx*lk.scale*(1+lk.aspect)),ry=Math.round(bry*lk.scale*(1-lk.aspect*.6));
-  const cy=76+bry-ry,top=cy-ry,ex=60-rx*0.4,ey=cy-ry*0.28,ax=60-rx*0.55,ay=top+8,my=ey+9;
+  // Long legs lift the body a little.
+  const cy=76+bry-ry-(lk.feet==='legs'?7:0),top=cy-ry,ex=60-rx*0.4,ey=cy-ry*0.28,ax=60-rx*0.55,ay=top+8,my=ey+9;
   const S='stroke="'+d+'" stroke-width="3" stroke-linejoin="round"';
   let ear='';
   switch(c.ears){
@@ -549,7 +583,8 @@ function art(c){
     case 'bat':ear='<path d="M'+(ax+6)+' '+(ay+2)+'Q'+(ax-22)+' '+(ay-2)+' '+(ax-20)+' '+(ay-24)+'Q'+(ax-14)+' '+(ay-12)+' '+(ax-6)+' '+(ay-14)+'Q'+(ax-2)+' '+(ay-6)+' '+(ax+8)+' '+(ay-4)+'Z" fill="'+m+'" '+S+'/>';break;
   }
   const armBase='<ellipse cx="'+(60-rx+3)+'" cy="'+(cy+4)+'" rx="6" ry="9" transform="rotate(25 '+(60-rx+3)+' '+(cy+4)+')" fill="'+m+'" stroke="'+d+'" stroke-width="2.5"/>';
-  const arm=lk.arms==='none'?'':lk.arms==='claws'?armBase+'<path d="M'+(60-rx-2)+' '+(cy+11)+'l-3 4M'+(60-rx+1)+' '+(cy+13)+'l-1 5M'+(60-rx+4)+' '+(cy+13)+'l1 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>':armBase;
+  const armUp='<ellipse cx="'+(60-rx+1)+'" cy="'+(cy-ry*.3)+'" rx="6" ry="10" transform="rotate(-35 '+(60-rx+1)+' '+(cy-ry*.3)+')" fill="'+m+'" stroke="'+d+'" stroke-width="2.5"/>';
+  const arm=lk.arms==='none'?'':lk.arms==='raised'?armUp:lk.arms==='claws'?armBase+'<path d="M'+(60-rx-2)+' '+(cy+11)+'l-3 4M'+(60-rx+1)+' '+(cy+13)+'l-1 5M'+(60-rx+4)+' '+(cy+13)+'l1 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>':armBase;
   const wx=60-rx+6,wy=cy-4;
   const wing=c.wings?'<path d="M'+wx+' '+wy+'Q'+(wx-22)+' '+(wy-34)+' '+(wx-30)+' '+(wy-14)+'Q'+(wx-22)+' '+(wy-12)+' '+(wx-26)+' '+(wy-2)+'Q'+(wx-17)+' '+(wy-4)+' '+(wx-18)+' '+(wy+8)+'Q'+(wx-9)+' '+(wy+3)+' '+(wx-6)+' '+(wy+12)+'Q'+(wx-2)+' '+(wy+6)+' '+(wx+2)+' '+(wy+8)+'Z" fill="'+l+'" '+S+'/><path d="M'+(wx-4)+' '+(wy-4)+'Q'+(wx-14)+' '+(wy-16)+' '+(wx-22)+' '+(wy-16)+'M'+(wx-4)+' '+(wy+2)+'Q'+(wx-12)+' '+(wy-4)+' '+(wx-18)+' '+(wy-4)+'" stroke="'+d+'" stroke-width="1.5" fill="none" opacity=".6"/>':'';
 
@@ -557,7 +592,8 @@ function art(c){
   let foot='';
   if(lk.feet==='two'||lk.feet==='four')foot+='<ellipse cx="'+(60-rx*0.5)+'" cy="'+(cy+ry-2)+'" rx="10" ry="6" fill="'+d+'"/>';
   if(lk.feet==='four')foot+='<ellipse cx="'+(60-rx*0.15)+'" cy="'+(cy+ry)+'" rx="7" ry="5" fill="'+d+'"/>';
-  const shadowY=cy+ry+(lk.feet==='none'?12:3);
+  if(lk.feet==='legs')foot+='<rect x="'+(60-rx*.42-4.5)+'" y="'+(cy+ry-6)+'" width="9" height="15" rx="4" fill="'+d+'"/><ellipse cx="'+(60-rx*.42-1)+'" cy="'+(cy+ry+9)+'" rx="7.5" ry="4" fill="'+d+'"/>';
+  const shadowY=cy+ry+(lk.feet==='none'?12:lk.feet==='legs'?13:3);
 
   // Eyes (left side; mirrored), or one big centered eye
   let eye='',center='';
@@ -569,6 +605,9 @@ function art(c){
     case 'tiny':eye='<circle cx="'+ex+'" cy="'+ey+'" r="3.2" fill="'+ink+'"/>'+hl(ex+1,ey-1,1);break;
     case 'fierce':eye='<ellipse cx="'+ex+'" cy="'+ey+'" rx="5.5" ry="6.5" fill="'+ink+'"/>'+hl(ex+1.8,ey-2.4,2)+'<path d="M'+(ex-8)+' '+(ey-11)+'L'+(ex+6)+' '+(ey-6)+'" stroke="'+ink+'" stroke-width="3.2" stroke-linecap="round"/>';break;
     case 'cyclops':center='<ellipse cx="60" cy="'+(ey-1)+'" rx="10" ry="11" fill="#fff" stroke="'+ink+'" stroke-width="2"/><circle cx="60" cy="'+ey+'" r="6.5" fill="'+ink+'"/>'+hl(62.5,ey-2.5,2.2);break;
+    case 'star':eye='<polygon points="'+starPts(ex,ey,6.4,2.7)+'" fill="'+ink+'"/>'+hl(ex+1,ey-1.6,1.3);break;
+    case 'almond':eye='<path d="M'+(ex-7)+' '+(ey+1)+'Q'+ex+' '+(ey-8)+' '+(ex+7)+' '+(ey+1)+'Q'+ex+' '+(ey+5)+' '+(ex-7)+' '+(ey+1)+'Z" fill="'+ink+'"/>'+hl(ex+2,ey-1.6,1.7);break;
+    case 'goggle':eye='<circle cx="'+ex+'" cy="'+ey+'" r="7.4" fill="#fff" stroke="'+ink+'" stroke-width="2"/><circle cx="'+(ex+1)+'" cy="'+(ey+1)+'" r="3.6" fill="'+(lk.iris||ink)+'"/><circle cx="'+(ex+1)+'" cy="'+(ey+1)+'" r="1.6" fill="'+ink+'"/>'+hl(ex+2.4,ey-.6,1.1);break;
     default:eye='<ellipse cx="'+ex+'" cy="'+ey+'" rx="5.5" ry="7" fill="'+ink+'"/>'+hl(ex+1.8,ey-2.6,2.2)+(c.stars>=3?'<path d="M'+(ex-7)+' '+(ey-11)+'L'+(ex+6)+' '+(ey-7)+'" stroke="'+ink+'" stroke-width="3" stroke-linecap="round"/>':'');
   }
   if(lk.iris&&(lk.eyes==='round'||lk.eyes==='big'||lk.eyes==='fierce'))eye+='<circle cx="'+ex+'" cy="'+(ey+1)+'" r="3.6" fill="'+lk.iris+'"/><circle cx="'+ex+'" cy="'+(ey+1)+'" r="1.8" fill="'+ink+'"/>'+hl(ex+1.6,ey-1.4,1.3);
@@ -612,7 +651,12 @@ function art(c){
     w:'<path d="M53 '+my+'Q56.5 '+(my+5)+' 60 '+my+'Q63.5 '+(my+5)+' 67 '+my+'" stroke="'+ink+'" stroke-width="2.3" fill="none" stroke-linecap="round"/>',
     grin:'<path d="M52 '+(my+1)+'Q60 '+(my+10)+' 68 '+(my+1)+'Z" fill="'+ink+'"/><path d="M53.5 '+(my+1.8)+'H66.5" stroke="#fff" stroke-width="2"/>',
     flat:'<path d="M55 '+(my+2)+'H65" stroke="'+ink+'" stroke-width="2.5" stroke-linecap="round"/>',
-    tongue:'<path d="M54 '+my+'Q60 '+(my+5)+' 66 '+my+'" stroke="'+ink+'" stroke-width="2.5" fill="none" stroke-linecap="round"/><ellipse cx="62" cy="'+(my+4.5)+'" rx="3" ry="2.6" fill="#ff7aa8" stroke="'+ink+'" stroke-width="1"/>'
+    tongue:'<path d="M54 '+my+'Q60 '+(my+5)+' 66 '+my+'" stroke="'+ink+'" stroke-width="2.5" fill="none" stroke-linecap="round"/><ellipse cx="62" cy="'+(my+4.5)+'" rx="3" ry="2.6" fill="#ff7aa8" stroke="'+ink+'" stroke-width="1"/>',
+    beak:'<path d="M54.5 '+(my-2.5)+'L65.5 '+(my-2.5)+'L60 '+(my+6.5)+'Z" fill="#ffb02e" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"/><path d="M56.5 '+(my+.4)+'H63.5" stroke="'+d+'" stroke-width="1.4"/>',
+    snout:'<ellipse cx="60" cy="'+(my+1)+'" rx="8" ry="5.5" fill="'+l+'" stroke="'+d+'" stroke-width="2"/><ellipse cx="57.6" cy="'+my+'" rx="1.3" ry="1.9" fill="'+ink+'"/><ellipse cx="62.4" cy="'+my+'" rx="1.3" ry="1.9" fill="'+ink+'"/>',
+    fangs:'<path d="M53 '+my+'Q60 '+(my+6)+' 67 '+my+'" stroke="'+ink+'" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M55.5 '+(my+1.5)+'l1.6 4.5 1.6-3.6ZM61.3 '+(my+2.3)+'l1.6 3.6 1.6-4.5Z" fill="#fff" stroke="'+ink+'" stroke-width=".8" stroke-linejoin="round"/>',
+    buck:'<path d="M55 '+my+'Q60 '+(my+4)+' 65 '+my+'" stroke="'+ink+'" stroke-width="2.3" fill="none" stroke-linecap="round"/><rect x="57.6" y="'+(my+1.4)+'" width="2.3" height="3.6" rx=".6" fill="#fff" stroke="'+ink+'" stroke-width=".8"/><rect x="60.1" y="'+(my+1.4)+'" width="2.3" height="3.6" rx=".6" fill="#fff" stroke="'+ink+'" stroke-width=".8"/>',
+    o:'<ellipse cx="60" cy="'+(my+2)+'" rx="2.7" ry="3.3" fill="'+ink+'"/>'
   }[lk.mouth]+fang;
 
   const mir=x=>'<g>'+x+'</g><g transform="translate(120 0) scale(-1 1)">'+x+'</g>';
@@ -643,13 +687,19 @@ function art(c){
     none:'',
     puff:'<circle cx="'+(tx+8)+'" cy="'+(ty-2)+'" r="8" fill="'+l+'" '+S+'/>',
     curly:'<path d="M'+tx+' '+(ty+2)+'C'+(tx+18)+' '+(ty+4)+' '+(tx+22)+' '+(ty-18)+' '+(tx+12)+' '+(ty-20)+'C'+(tx+6)+' '+(ty-21)+' '+(tx+6)+' '+(ty-12)+' '+(tx+12)+' '+(ty-12)+'" stroke="'+d+'" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M'+tx+' '+(ty+2)+'C'+(tx+18)+' '+(ty+4)+' '+(tx+22)+' '+(ty-18)+' '+(tx+12)+' '+(ty-20)+'C'+(tx+6)+' '+(ty-21)+' '+(tx+6)+' '+(ty-12)+' '+(tx+12)+' '+(ty-12)+'" stroke="'+m+'" stroke-width="4" fill="none" stroke-linecap="round"/>',
-    spikes:'<path d="M'+tx+' '+ty+'L'+(tx+16)+' '+(ty-10)+'L'+(tx+10)+' '+(ty-2)+'L'+(tx+22)+' '+(ty-2)+'L'+(tx+10)+' '+(ty+4)+'L'+(tx+16)+' '+(ty+12)+'Z" fill="'+d+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"/>'
+    spikes:'<path d="M'+tx+' '+ty+'L'+(tx+16)+' '+(ty-10)+'L'+(tx+10)+' '+(ty-2)+'L'+(tx+22)+' '+(ty-2)+'L'+(tx+10)+' '+(ty+4)+'L'+(tx+16)+' '+(ty+12)+'Z" fill="'+d+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"/>',
+    long:'<path d="M'+tx+' '+ty+'Q'+(tx+22)+' '+(ty+8)+' '+(tx+24)+' '+(ty-14)+'Q'+(tx+25)+' '+(ty-24)+' '+(tx+16)+' '+(ty-28)+'" stroke="'+d+'" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M'+(tx+16)+' '+(ty-28)+'q-7 -2 -9 -9q7 1 9 5q0 -7 6 -9q-1 8 -6 13Z" fill="'+l+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"/>',
+    fork:'<path d="M'+tx+' '+ty+'Q'+(tx+18)+' '+(ty+4)+' '+(tx+20)+' '+(ty-16)+'" stroke="'+d+'" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M'+(tx+20)+' '+(ty-14)+'l-7 -6 7 -9 7 9Z" fill="'+d+'" stroke="'+d+'" stroke-width="1.5" stroke-linejoin="round"/>',
+    ball:'<path d="M'+tx+' '+ty+'L'+(tx+15)+' '+(ty-10)+'" stroke="'+d+'" stroke-width="4" stroke-linecap="round"/><circle cx="'+(tx+18)+'" cy="'+(ty-13)+'" r="6.5" fill="'+l+'" stroke="'+d+'" stroke-width="2.5"/>'
   }[lk.tailKind];
   const crestV=lk.crestKind==='type'?crest:{
     none:'',
     horn:'<path d="M56 '+(top+4)+'L60 '+(top-16)+'L64 '+(top+4)+'Z" fill="'+l+'" '+S+'/>',
     curl:'<path d="M60 '+(top+3)+'C60 '+(top-10)+' 70 '+(top-14)+' 70 '+(top-6)+'C70 '+(top-1)+' 64 '+(top-1)+' 64 '+(top-5)+'" stroke="'+d+'" stroke-width="3" fill="none" stroke-linecap="round"/>',
-    crown:'<path d="M50 '+(top+5)+'L52 '+(top-8)+'L56 '+(top+1)+'L60 '+(top-11)+'L64 '+(top+1)+'L68 '+(top-8)+'L70 '+(top+5)+'Z" fill="'+l+'" '+S+'/>'
+    crown:'<path d="M50 '+(top+5)+'L52 '+(top-8)+'L56 '+(top+1)+'L60 '+(top-11)+'L64 '+(top+1)+'L68 '+(top-8)+'L70 '+(top+5)+'Z" fill="'+l+'" '+S+'/>',
+    spikes:[-1,0,1].map(k=>'<path d="M'+(60+k*9-4)+' '+(top+5+Math.abs(k)*2)+'L'+(60+k*10)+' '+(top-10+Math.abs(k)*4)+'L'+(60+k*9+4)+' '+(top+5+Math.abs(k)*2)+'Z" fill="'+d+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"/>').join(''),
+    antennae:'<path d="M55 '+(top+4)+'Q50 '+(top-9)+' 46 '+(top-15)+'M65 '+(top+4)+'Q70 '+(top-9)+' 74 '+(top-15)+'" stroke="'+d+'" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="46" cy="'+(top-16)+'" r="4" fill="'+l+'" stroke="'+d+'" stroke-width="2"/><circle cx="74" cy="'+(top-16)+'" r="4" fill="'+l+'" stroke="'+d+'" stroke-width="2"/>',
+    tuft:'<path d="M52 '+(top+5)+'Q51 '+(top-9)+' 58 '+(top-13)+'Q57 '+(top-4)+' 61 '+(top-10)+'Q63 '+(top-3)+' 68 '+(top-8)+'Q66 '+(top+1)+' 69 '+(top+5)+'Z" fill="'+m+'" '+S+'/>'
   }[lk.crestKind];
   let fluff='',scales='';
   if(lk.texture==='fluff')for(let k=0;k<9;k++){const a=Math.PI*(1.05+k*0.1125);fluff+='<circle cx="'+(60+rx*Math.cos(a)).toFixed(1)+'" cy="'+(cy+ry*Math.sin(a)).toFixed(1)+'" r="6" fill="'+m+'" stroke="'+d+'" stroke-width="2.5"/>'}
@@ -657,12 +707,25 @@ function art(c){
   const aura=(c.stars>=4?'<circle cx="60" cy="68" r="56" fill="'+m+'" opacity=".16"/><circle cx="60" cy="68" r="44" fill="'+l+'" opacity=".12"/>':'')
     +(c.stars>=6?'<circle cx="60" cy="68" r="60" fill="none" stroke="#ffc93c" stroke-width="2.5" stroke-dasharray="3 7" opacity=".85"/>':'');
   const gem=c.stars>=6?'<path d="M60 '+(top+5)+'l5 6-5 6-5-6Z" fill="#ffc93c" stroke="#7a4f00" stroke-width="1.5"/>':'';
+  // The body (a snowman shape is two parts: body, then head on top).
+  const bodyD=bodyPath(lk.shape,cy,rx,ry).split('|');
+  const body=bodyD.map(p=>'<path d="'+p+'" fill="'+m+'" stroke="'+d+'" stroke-width="3" stroke-linejoin="round"/>').join('');
+  // Bold two-tone markings in a second color, kept inside the body outline.
+  const pc2=lk.accent?shade(t.m,lk.hue+lk.accent,-6):shade(t.d,lk.hue,lk.light*.5+10),cid='gb-'+c.id;
+  const mark={
+    hood:'<ellipse cx="60" cy="'+(top-ry*.05)+'" rx="'+(rx*1.35)+'" ry="'+(ry*.72)+'" fill="'+pc2+'" opacity=".9"/>',
+    tiger:[-1,0,1].map(k=>'<path d="M'+(60+k*rx*.55-7)+' '+(top-4)+'L'+(60+k*rx*.55+5)+' '+(cy+ry+4)+'" stroke="'+pc2+'" stroke-width="6" opacity=".75"/>').join(''),
+    patches:'<circle cx="'+(60-rx*.55)+'" cy="'+(cy-ry*.35)+'" r="'+(rx*.34)+'" fill="'+pc2+'" opacity=".85"/><circle cx="'+(60+rx*.62)+'" cy="'+(cy+ry*.12)+'" r="'+(rx*.3)+'" fill="'+pc2+'" opacity=".85"/><circle cx="'+(60-rx*.25)+'" cy="'+(cy+ry*.7)+'" r="'+(rx*.25)+'" fill="'+pc2+'" opacity=".85"/>',
+    saddle:'<rect x="'+(60-rx*1.2)+'" y="'+(cy-ry*.12)+'" width="'+(rx*2.4)+'" height="'+(ry*.3)+'" fill="'+pc2+'" opacity=".8"/>',
+    split:'<rect x="60" y="'+(top-12)+'" width="'+(rx*1.3)+'" height="'+(ry*2.6)+'" fill="'+pc2+'" opacity=".55"/>'
+  }[lk.pattern];
+  const marks=mark?'<defs><clipPath id="'+cid+'">'+bodyD.map(p=>'<path d="'+p+'"/>').join('')+'</clipPath></defs><g clip-path="url(#'+cid+')">'+mark+'</g>':'';
   return '<svg class="glint" viewBox="0 0 120 120" aria-hidden="true">'+aura
     +'<ellipse cx="60" cy="'+shadowY+'" rx="'+(rx*(lk.feet==='none'?.75:1))+'" ry="5" fill="#000" opacity=".28"/>'
     +'<g transform="rotate('+lk.tilt+' 60 '+(cy+ry)+')">'
-    +mir(wing)+tailV+crestV+mir(ear+arm)+fluff
-    +'<path d="'+bodyPath(lk.shape,cy,rx,ry)+'" fill="'+m+'" stroke="'+d+'" stroke-width="3" stroke-linejoin="round"/>'
-    +belly+scales+pat+gem+mir(foot+patSide+eye+extraSide)+center+extraCenter+mouth+'</g></svg>';
+    +mir(wing)+tailV+crestV+mir(ear+arm)+fluff+mir(lk.feet==='legs'?foot:'')
+    +body+marks
+    +belly+scales+pat+gem+mir((lk.feet==='legs'?'':foot)+patSide+eye+extraSide)+center+extraCenter+mouth+'</g></svg>';
 }
 const cap=(gold,color)=>`<svg viewBox="-24 -24 48 48" style="width:100%;height:100%;overflow:visible">${gold?'<circle r="22" fill="#ffc93c" opacity=".35"/>':''}<path d="M0-21L6-7L21-6L9 4L13 19L0 11L-13 19L-9 4L-21-6L-6-7Z" fill="${color||(gold?'#ffe066':'#ffc93c')}" stroke="${color?(gold?'#ffc93c':'#fff'):(gold?'#fff':'#7a4f00')}" stroke-width="3" stroke-linejoin="round"/><circle r="6" fill="${color?'#fff':gold?'#fff':'#ff4f8b'}" stroke="${color?'rgba(0,0,0,.35)':gold?'#c98a00':'#7a0a35'}" stroke-width="2"/><circle cx="-2" cy="-2" r="2" fill="#fff"/></svg>`;
 
